@@ -37,4 +37,14 @@ struct ExperienceState {
         self.choice = choice
         path = [.consequence(choice)]
     }
+
+    mutating func tryOtherPath() {
+        guard case let .consequence(current) = path.last else { return }
+        choose(current == .generalWaste ? .sortedForRecycling : .generalWaste)
+    }
+
+    mutating func continueFromConsequence() {
+        guard case .consequence = path.last else { return }
+        path.append(.accumulation)
+    }
 }

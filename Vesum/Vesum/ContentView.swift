@@ -12,8 +12,15 @@ struct ContentView: View {
                     case .choice:
                         ChoiceView { experience.choose($0) }
                     case .consequence(let choice):
-                        consequencePlaceholder(for: choice)
-                    case .accumulation, .reality, .reflection:
+                        ConsequenceView(choice: choice) {
+                            experience.tryOtherPath()
+                        } onContinue: {
+                            experience.continueFromConsequence()
+                        }
+                        .id(choice)
+                    case .accumulation:
+                        accumulationPlaceholder
+                    case .reality, .reflection:
                         EmptyView()
                     }
                 }
@@ -21,14 +28,12 @@ struct ContentView: View {
         .tint(VesumColors.textPrimary)
     }
 
-    private func consequencePlaceholder(for choice: DisposalChoice) -> some View {
+    private var accumulationPlaceholder: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: VesumSpacing.medium) {
-                Text("Consequence")
+                Text("Collective accumulation")
                     .font(VesumTypography.title)
                     .accessibilityAddTraits(.isHeader)
-                Text(choice.title)
-                    .font(.headline)
                 Text("This scene is coming in a later stage.")
                     .foregroundStyle(VesumColors.textSecondary)
             }

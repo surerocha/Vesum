@@ -24,10 +24,12 @@ struct ChoiceView: View {
                         VStack(alignment: .leading, spacing: VesumSpacing.medium) {
                             Text("You've finished your drink.")
                                 .font(VesumTypography.title)
+                                .fixedSize(horizontal: false, vertical: true)
                                 .accessibilityAddTraits(.isHeader)
 
                             Text("What will you do with the bottle?")
                                 .font(VesumTypography.question)
+                                .fixedSize(horizontal: false, vertical: true)
                                 .foregroundStyle(VesumColors.textSecondary)
 
                             ForEach(DisposalChoice.allCases, id: \.self) { choice in
