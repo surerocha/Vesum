@@ -1,0 +1,40 @@
+enum DisposalChoice: CaseIterable, Hashable {
+    case generalWaste
+    case sortedForRecycling
+}
+
+enum ExperienceStep: Hashable {
+    case choice
+    case consequence(DisposalChoice)
+    case accumulation
+    case reality
+    case reflection
+}
+
+struct WasteSimulation: Equatable {
+    enum People: Int, CaseIterable {
+        case one = 1, ten = 10, hundred = 100
+    }
+
+    enum Days: Int, CaseIterable {
+        case one = 1, seven = 7, thirty = 30
+    }
+
+    var people: People = .one
+    var days: Days = .one
+
+    var totalBottles: Int {
+        people.rawValue * days.rawValue
+    }
+}
+
+struct ExperienceState {
+    private(set) var choice: DisposalChoice?
+    private(set) var simulation = WasteSimulation()
+    var path: [ExperienceStep] = []
+
+    mutating func choose(_ choice: DisposalChoice) {
+        self.choice = choice
+        path = [.consequence(choice)]
+    }
+}

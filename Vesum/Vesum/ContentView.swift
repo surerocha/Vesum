@@ -1,24 +1,50 @@
-//
-//  ContentView.swift
-//  Vesum
-//
-//  Created by menutech on 07/12/26.
-//
-
 import SwiftUI
 
 struct ContentView: View {
+    @State private var experience = ExperienceState()
+
     var body: some View {
-        VStack {
-            Image(systemName: "globe")
-                .imageScale(.large)
-                .foregroundStyle(.tint)
-            Text("Hello, world!")
+        NavigationStack(path: $experience.path) {
+            ChoiceView { experience.choose($0) }
+                .toolbar(.hidden, for: .navigationBar)
+                .navigationDestination(for: ExperienceStep.self) { step in
+                    switch step {
+                    case .choice:
+                        ChoiceView { experience.choose($0) }
+                    case .consequence(let choice):
+                        consequencePlaceholder(for: choice)
+                    case .accumulation, .reality, .reflection:
+                        EmptyView()
+                    }
+                }
         }
-        .padding()
+        .tint(VesumColors.textPrimary)
+    }
+
+    private func consequencePlaceholder(for choice: DisposalChoice) -> some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: VesumSpacing.medium) {
+                Text("Consequence")
+                    .font(VesumTypography.title)
+                    .accessibilityAddTraits(.isHeader)
+                Text(choice.title)
+                    .font(.headline)
+                Text("This scene is coming in a later stage.")
+                    .foregroundStyle(VesumColors.textSecondary)
+            }
+            .frame(maxWidth: 560, alignment: .leading)
+            .padding(VesumSpacing.large)
+            .frame(maxWidth: .infinity)
+        }
+        .foregroundStyle(VesumColors.textPrimary)
+        .background(VesumColors.background.ignoresSafeArea())
+        .toolbar(.visible, for: .navigationBar)
+        .navigationBarTitleDisplayMode(.inline)
     }
 }
 
-#Preview {
-    ContentView()
+struct ContentView_Previews: PreviewProvider {
+    static var previews: some View {
+        ContentView()
+    }
 }
