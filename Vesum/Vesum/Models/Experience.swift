@@ -62,4 +62,13 @@ struct ExperienceState {
         guard path.last == .accumulation else { return }
         path.append(.reality)
     }
+
+    mutating func continueFromReality() {
+        guard path.last == .reality else { return }
+        path.append(.reflection)
+    }
+
+    mutating func reset() {
+        self = ExperienceState()
+    }
 }

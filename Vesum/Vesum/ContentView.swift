@@ -2,6 +2,7 @@ import SwiftUI
 
 struct ContentView: View {
     @State private var experience = ExperienceState()
+    @State private var showingSources = false
 
     var body: some View {
         NavigationStack(path: $experience.path) {
@@ -23,32 +24,24 @@ struct ContentView: View {
                             experience.continueFromAccumulation()
                         }
                     case .reality:
-                        realityPlaceholder
+                        RealityView {
+                            experience.continueFromReality()
+                        } onSources: {
+                            showingSources = true
+                        }
                     case .reflection:
-                        EmptyView()
+                        ReflectionView {
+                            experience.reset()
+                        } onSources: {
+                            showingSources = true
+                        }
                     }
                 }
         }
         .tint(VesumColors.textPrimary)
-    }
-
-    private var realityPlaceholder: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: VesumSpacing.medium) {
-                Text("The bigger picture")
-                    .font(VesumTypography.title)
-                    .accessibilityAddTraits(.isHeader)
-                Text("The next scene will explore waste beyond plastic bottles.")
-                    .foregroundStyle(VesumColors.textSecondary)
-            }
-            .frame(maxWidth: 560, alignment: .leading)
-            .padding(VesumSpacing.large)
-            .frame(maxWidth: .infinity)
+        .sheet(isPresented: $showingSources) {
+            SourcesSheet()
         }
-        .foregroundStyle(VesumColors.textPrimary)
-        .background(VesumColors.background.ignoresSafeArea())
-        .toolbar(.visible, for: .navigationBar)
-        .navigationBarTitleDisplayMode(.inline)
     }
 }
 
