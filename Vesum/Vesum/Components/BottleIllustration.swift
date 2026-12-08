@@ -28,40 +28,47 @@ struct BottleIllustration: View {
             scene.translateBy(x: 150, y: 125)
             scene.rotate(by: .degrees(-16))
 
-            let bottle = Path { path in
-                path.move(to: CGPoint(x: -18, y: -81))
-                path.addLine(to: CGPoint(x: 18, y: -81))
-                path.addLine(to: CGPoint(x: 18, y: -60))
-                path.addQuadCurve(to: CGPoint(x: 42, y: -27), control: CGPoint(x: 42, y: -48))
-                path.addLine(to: CGPoint(x: 42, y: 75))
-                path.addQuadCurve(to: CGPoint(x: 27, y: 91), control: CGPoint(x: 42, y: 91))
-                path.addLine(to: CGPoint(x: -27, y: 91))
-                path.addQuadCurve(to: CGPoint(x: -42, y: 75), control: CGPoint(x: -42, y: 91))
-                path.addLine(to: CGPoint(x: -42, y: -27))
-                path.addQuadCurve(to: CGPoint(x: -18, y: -60), control: CGPoint(x: -42, y: -48))
-                path.closeSubpath()
-            }
-            scene.fill(bottle, with: .color(VesumColors.sage))
-
-            let label = Path(CGRect(x: -42, y: -18, width: 84, height: 48))
-            scene.fill(label, with: .color(VesumColors.forest))
-            let mark = Path(ellipseIn: CGRect(x: -10, y: -4, width: 20, height: 20))
-            scene.fill(mark, with: .color(VesumColors.warmYellow))
-            scene.stroke(bottle, with: .color(VesumColors.forest), style: StrokeStyle(lineWidth: 3, lineJoin: .round))
-
-            let cap = Path(roundedRect: CGRect(x: -22, y: -96, width: 44, height: 19), cornerRadius: 5)
-            scene.fill(cap, with: .color(VesumColors.terracotta))
-            scene.stroke(cap, with: .color(VesumColors.forest), lineWidth: 3)
-
-            let ridges = Path { path in
-                for y in [46.0, 61.0, 76.0] {
-                    path.move(to: CGPoint(x: -27, y: y))
-                    path.addQuadCurve(to: CGPoint(x: 27, y: y), control: CGPoint(x: 0, y: y + 7))
-                }
-            }
-            scene.stroke(ridges, with: .color(VesumColors.forest), style: StrokeStyle(lineWidth: 2, lineCap: .round))
+            BottleArtwork.draw(in: scene)
         }
         .aspectRatio(300.0 / 250.0, contentMode: .fit)
         .accessibilityHidden(true)
+    }
+}
+
+// Drawn around the origin so the same artwork can be used at any scale.
+enum BottleArtwork {
+    static func draw(in scene: GraphicsContext) {
+        let bottle = Path { path in
+            path.move(to: CGPoint(x: -18, y: -81))
+            path.addLine(to: CGPoint(x: 18, y: -81))
+            path.addLine(to: CGPoint(x: 18, y: -60))
+            path.addQuadCurve(to: CGPoint(x: 42, y: -27), control: CGPoint(x: 42, y: -48))
+            path.addLine(to: CGPoint(x: 42, y: 75))
+            path.addQuadCurve(to: CGPoint(x: 27, y: 91), control: CGPoint(x: 42, y: 91))
+            path.addLine(to: CGPoint(x: -27, y: 91))
+            path.addQuadCurve(to: CGPoint(x: -42, y: 75), control: CGPoint(x: -42, y: 91))
+            path.addLine(to: CGPoint(x: -42, y: -27))
+            path.addQuadCurve(to: CGPoint(x: -18, y: -60), control: CGPoint(x: -42, y: -48))
+            path.closeSubpath()
+        }
+        scene.fill(bottle, with: .color(VesumColors.sage))
+
+        let label = Path(CGRect(x: -42, y: -18, width: 84, height: 48))
+        scene.fill(label, with: .color(VesumColors.forest))
+        let mark = Path(ellipseIn: CGRect(x: -10, y: -4, width: 20, height: 20))
+        scene.fill(mark, with: .color(VesumColors.warmYellow))
+        scene.stroke(bottle, with: .color(VesumColors.forest), style: StrokeStyle(lineWidth: 3, lineJoin: .round))
+
+        let cap = Path(roundedRect: CGRect(x: -22, y: -96, width: 44, height: 19), cornerRadius: 5)
+        scene.fill(cap, with: .color(VesumColors.terracotta))
+        scene.stroke(cap, with: .color(VesumColors.forest), lineWidth: 3)
+
+        let ridges = Path { path in
+            for y in [46.0, 61.0, 76.0] {
+                path.move(to: CGPoint(x: -27, y: y))
+                path.addQuadCurve(to: CGPoint(x: 27, y: y), control: CGPoint(x: 0, y: y + 7))
+            }
+        }
+        scene.stroke(ridges, with: .color(VesumColors.forest), style: StrokeStyle(lineWidth: 2, lineCap: .round))
     }
 }

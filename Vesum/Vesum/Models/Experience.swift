@@ -26,11 +26,21 @@ struct WasteSimulation: Equatable {
     var totalBottles: Int {
         people.rawValue * days.rawValue
     }
+
+    var bottlesPerGroup: Int {
+        switch totalBottles {
+        case ...30: 1
+        case ...300: 10
+        default: 100
+        }
+    }
+
+    var groupCount: Int { totalBottles / bottlesPerGroup }
 }
 
 struct ExperienceState {
     private(set) var choice: DisposalChoice?
-    private(set) var simulation = WasteSimulation()
+    var simulation = WasteSimulation()
     var path: [ExperienceStep] = []
 
     mutating func choose(_ choice: DisposalChoice) {
@@ -46,5 +56,10 @@ struct ExperienceState {
     mutating func continueFromConsequence() {
         guard case .consequence = path.last else { return }
         path.append(.accumulation)
+    }
+
+    mutating func continueFromAccumulation() {
+        guard path.last == .accumulation else { return }
+        path.append(.reality)
     }
 }

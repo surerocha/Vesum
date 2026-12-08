@@ -19,8 +19,12 @@ struct ContentView: View {
                         }
                         .id(choice)
                     case .accumulation:
-                        accumulationPlaceholder
-                    case .reality, .reflection:
+                        AccumulationView(simulation: $experience.simulation, choice: experience.choice) {
+                            experience.continueFromAccumulation()
+                        }
+                    case .reality:
+                        realityPlaceholder
+                    case .reflection:
                         EmptyView()
                     }
                 }
@@ -28,13 +32,13 @@ struct ContentView: View {
         .tint(VesumColors.textPrimary)
     }
 
-    private var accumulationPlaceholder: some View {
+    private var realityPlaceholder: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: VesumSpacing.medium) {
-                Text("Collective accumulation")
+                Text("The bigger picture")
                     .font(VesumTypography.title)
                     .accessibilityAddTraits(.isHeader)
-                Text("This scene is coming in a later stage.")
+                Text("The next scene will explore waste beyond plastic bottles.")
                     .foregroundStyle(VesumColors.textSecondary)
             }
             .frame(maxWidth: 560, alignment: .leading)
