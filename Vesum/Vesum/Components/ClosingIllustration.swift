@@ -69,19 +69,11 @@ struct ClosingIllustration: View {
     }
 
     private func drawReuse(_ drawing: GraphicsContext) {
-        drawing.fill(Path(ellipseIn: CGRect(x: 24, y: 11, width: 268, height: 96)),
+        drawing.fill(Path(ellipseIn: CGRect(x: 26, y: 21, width: 116, height: 77)),
+                     with: .color(VesumColors.warmYellow))
+        drawing.fill(Path(ellipseIn: CGRect(x: 170, y: 8, width: 125, height: 102)),
                      with: .color(VesumColors.sage))
-        bottle(drawing, x: 92, y: 61, scale: 0.40, angle: -23)
-
-        let arrow = Path { path in
-            path.move(to: CGPoint(x: 136, y: 68))
-            path.addQuadCurve(to: CGPoint(x: 183, y: 57), control: CGPoint(x: 159, y: 46))
-            path.move(to: CGPoint(x: 171, y: 45))
-            path.addLine(to: CGPoint(x: 183, y: 57))
-            path.addLine(to: CGPoint(x: 168, y: 62))
-        }
-        drawing.stroke(arrow, with: .color(VesumColors.forest),
-                       style: StrokeStyle(lineWidth: 2.5, lineCap: .round, lineJoin: .round))
+        bottle(drawing, x: 85, y: 59, scale: 0.38, angle: -15)
 
         let flask = object(drawing, x: 226, y: 58, angle: 12)
         painted(Path(roundedRect: CGRect(x: -18, y: -30, width: 36, height: 70), cornerRadius: 12),

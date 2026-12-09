@@ -22,31 +22,45 @@ struct SourcesSheet: View {
                         Text("The figure covers municipal solid waste across Brazil, including many materials besides plastic bottles.")
                         if let url = URL(string: "https://www.abrema.org.br/panorama/") {
                             Link(destination: url) {
-                                Text("Open ABREMA’s Panorama")
-                                    .fontWeight(.semibold)
-                                    .underline()
-                                    .frame(minHeight: 44)
+                                Label {
+                                    Text("Open ABREMA’s Panorama").underline()
+                                } icon: {
+                                    Image(systemName: "arrow.up.right").accessibilityHidden(true)
+                                }
+                                .font(.body.weight(.semibold))
+                                .foregroundStyle(VesumColors.textPrimary)
+                                .frame(minHeight: 44)
                             }
                         }
                     }
+
+                    divider
 
                     section("Brazilian National Solid Waste Policy") {
                         Text("Law No. 12,305/2010, Article 9.")
                         Text("The law prioritizes preventing waste, then reducing, reusing, recycling and treating it. Environmentally sound final disposal comes last, for residual waste.")
                         if let url = URL(string: "https://www.planalto.gov.br/ccivil_03/_ato2007-2010/2010/lei/l12305.htm") {
                             Link(destination: url) {
-                                Text("Read the law on Planalto")
-                                    .fontWeight(.semibold)
-                                    .underline()
-                                    .frame(minHeight: 44)
+                                Label {
+                                    Text("Read the law on Planalto").underline()
+                                } icon: {
+                                    Image(systemName: "arrow.up.right").accessibilityHidden(true)
+                                }
+                                .font(.body.weight(.semibold))
+                                .foregroundStyle(VesumColors.textPrimary)
+                                .frame(minHeight: 44)
                             }
                         }
                     }
+
+                    divider
 
                     section("About the simulation") {
                         Text("This hypothetical example assumes one bottle used per person per day. Multiply people by days to get the total used.")
                         Text("The scenario illustrates accumulation. It provides no measured consumption or recycling rates and cannot tell us where each bottle ends up. Sorting can help recovery, but it does not guarantee recycling.")
                     }
+
+                    divider
 
                     section("Local conditions") {
                         Text("Waste management also depends on collection infrastructure, businesses, public policies and local conditions.")
@@ -59,7 +73,7 @@ struct SourcesSheet: View {
             .foregroundStyle(VesumColors.textPrimary)
             .background(VesumColors.background.ignoresSafeArea())
             .navigationTitle("Sources & notes")
-            .navigationBarTitleDisplayMode(.inline)
+            .vesumNavigationBar()
             .toolbar {
                 ToolbarItem(placement: .confirmationAction) {
                     Button {
@@ -71,6 +85,13 @@ struct SourcesSheet: View {
             }
         }
         .tint(VesumColors.textPrimary)
+    }
+
+    private var divider: some View {
+        Rectangle()
+            .fill(VesumColors.outline)
+            .frame(height: 1)
+            .accessibilityHidden(true)
     }
 
     private func section<Content: View>(

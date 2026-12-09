@@ -64,8 +64,7 @@ struct ConsequenceView: View {
         }
         .foregroundStyle(VesumColors.textPrimary)
         .background(VesumColors.background.ignoresSafeArea())
-        .toolbar(.visible, for: .navigationBar)
-        .navigationBarTitleDisplayMode(.inline)
+        .vesumNavigationBar()
     }
 
     private var stepContent: some View {

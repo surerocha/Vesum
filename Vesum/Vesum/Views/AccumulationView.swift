@@ -4,14 +4,35 @@ struct AccumulationView: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.accessibilityVoiceOverEnabled) private var voiceOverEnabled
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+    @AccessibilityFocusState(for: .voiceOver) private var focusedMoment: AccumulationMoment?
+    @Binding var moment: AccumulationMoment
     @Binding var simulation: WasteSimulation
     let choice: DisposalChoice?
     let onContinue: () -> Void
 
-    @State private var phase: Phase = .bottle
     @State private var didAdjustControls = false
 
     var body: some View {
+        ZStack {
+            switch moment {
+            case .reveal:
+                CollectiveReveal(titleFocus: $focusedMoment) {
+                    show(.simulation)
+                }
+                .transition(.opacity)
+            case .simulation:
+                simulationContent
+                    .transition(.opacity)
+            }
+        }
+        .background(VesumColors.background.ignoresSafeArea())
+        .vesumNavigationBar()
+        .onChange(of: moment) { _, newMoment in
+            focusedMoment = newMoment
+        }
+    }
+
+    private var simulationContent: some View {
         GeometryReader { geometry in
             let wide = geometry.size.width >= 760 && !dynamicTypeSize.isAccessibilitySize
             let layout = wide
@@ -20,10 +41,15 @@ struct AccumulationView: View {
 
             ScrollView {
                 VStack(alignment: .leading, spacing: VesumSpacing.medium) {
-                    Text("You're not the only one.")
-                        .font(VesumTypography.title)
-                        .fixedSize(horizontal: false, vertical: true)
-                        .accessibilityAddTraits(.isHeader)
+                    VStack(alignment: .leading, spacing: VesumSpacing.small) {
+                        Text("One seems small. Until it adds up.")
+                            .font(VesumTypography.title)
+                            .accessibilityAddTraits(.isHeader)
+                            .accessibilityFocused($focusedMoment, equals: .simulation)
+                        Text("Imagine one bottle per person, every day.")
+                            .foregroundStyle(VesumColors.textSecondary)
+                    }
+                    .fixedSize(horizontal: false, vertical: true)
 
                     layout {
                         visualization
@@ -42,7 +68,7 @@ struct AccumulationView: View {
                     .fixedSize(horizontal: false, vertical: true)
 
                     if dynamicTypeSize.isAccessibilitySize {
-                        continueButton
+                        simulationActions
                     }
                 }
                 .frame(maxWidth: wide ? 940 : 560, alignment: .leading)
@@ -52,7 +78,7 @@ struct AccumulationView: View {
         }
         .safeAreaInset(edge: .bottom, spacing: 0) {
             if !dynamicTypeSize.isAccessibilitySize {
-                continueButton
+                simulationActions
                     .frame(maxWidth: 560)
                     .padding(.horizontal, VesumSpacing.large)
                     .padding(.vertical, VesumSpacing.small)
@@ -61,12 +87,6 @@ struct AccumulationView: View {
             }
         }
         .foregroundStyle(VesumColors.textPrimary)
-        .background(VesumColors.background.ignoresSafeArea())
-        .toolbar(.visible, for: .navigationBar)
-        .navigationBarTitleDisplayMode(.inline)
-        .task(id: reduceMotion) {
-            await revealCollective()
-        }
         .task(id: simulation) {
             guard didAdjustControls && voiceOverEnabled else { return }
             let announcement = summary
@@ -81,21 +101,7 @@ struct AccumulationView: View {
 
     private var visualization: some View {
         VStack(alignment: .leading, spacing: VesumSpacing.small) {
-            Text("One seems small. Until it adds up.")
-                .font(VesumTypography.question)
-                .fixedSize(horizontal: false, vertical: true)
-                .accessibilityAddTraits(.isHeader)
-
-            ZStack {
-                if phase == .simulation {
-                    BottleCluster(simulation: simulation, reduceMotion: reduceMotion)
-                        .transition(.opacity)
-                } else {
-                    CollectiveReveal(expanded: phase == .people, reduceMotion: reduceMotion)
-                        .transition(.opacity)
-                }
-            }
-            .accessibilityHidden(true)
+            BottleCluster(simulation: simulation, reduceMotion: reduceMotion)
 
             Text(bottleCount)
                 .font(VesumTypography.title)
@@ -115,10 +121,6 @@ struct AccumulationView: View {
 
     private var controls: some View {
         VStack(alignment: .leading, spacing: VesumSpacing.small) {
-            Text("Imagine one bottle per person, every day.")
-                .foregroundStyle(VesumColors.textSecondary)
-                .fixedSize(horizontal: false, vertical: true)
-
             segments("People", options: WasteSimulation.People.allCases, selection: $simulation.people)
             segments("Days", options: WasteSimulation.Days.allCases, selection: $simulation.days)
 
@@ -135,11 +137,9 @@ struct AccumulationView: View {
         let updatingSelection = Binding<Option>(
             get: { selection.wrappedValue },
             set: { option in
-                if selection.wrappedValue != option {
-                    didAdjustControls = true
-                    selection.wrappedValue = option
-                }
-                finishReveal()
+                guard selection.wrappedValue != option else { return }
+                didAdjustControls = true
+                selection.wrappedValue = option
             }
         )
 
@@ -194,16 +194,23 @@ struct AccumulationView: View {
         }
     }
 
-    private var continueButton: some View {
-        Button(action: onContinue) {
-            Text("See the bigger picture")
-                .font(.headline)
-                .fixedSize(horizontal: false, vertical: true)
-                .frame(maxWidth: .infinity, minHeight: 44)
+    private var simulationActions: some View {
+        VStack(spacing: 0) {
+            ClosingAction(title: "See the bigger picture", action: onContinue)
+            Button {
+                show(.reveal)
+            } label: {
+                Text("Back to the people")
+                    .fixedSize(horizontal: false, vertical: true)
+                    .frame(maxWidth: .infinity, minHeight: 44)
+            }
         }
-        .buttonStyle(.borderedProminent)
-        .tint(VesumColors.textPrimary)
-        .foregroundStyle(VesumColors.background)
+    }
+
+    private func show(_ nextMoment: AccumulationMoment) {
+        withAnimation(reduceMotion ? nil : .easeInOut(duration: 0.22)) {
+            moment = nextMoment
+        }
     }
 
     private var bottleCount: String {
@@ -222,39 +229,9 @@ struct AccumulationView: View {
     private func context(for choice: DisposalChoice) -> String {
         switch choice {
         case .generalWaste:
-            "This bottle may not be recovered. The simulation counts bottles used."
+            "This bottle may not be recovered."
         case .sortedForRecycling:
-            "Sorting can help its materials reach recovery. The simulation counts bottles used."
+            "Sorting can help its materials reach recovery."
         }
-    }
-
-    private func revealCollective() async {
-        guard phase != .simulation else { return }
-        do {
-            if phase == .bottle {
-                try await Task.sleep(for: .milliseconds(reduceMotion ? 0 : 240))
-                guard phase == .bottle else { return }
-                withAnimation(.easeInOut(duration: reduceMotion ? 0.12 : 0.42)) {
-                    phase = .people
-                }
-            }
-            try await Task.sleep(for: .milliseconds(reduceMotion ? 260 : 620))
-            finishReveal()
-        } catch {
-            // SwiftUI cancels the sequence when the view goes offscreen.
-        }
-    }
-
-    private func finishReveal() {
-        guard phase != .simulation else { return }
-        withAnimation(.easeInOut(duration: reduceMotion ? 0.12 : 0.22)) {
-            phase = .simulation
-        }
-    }
-
-    private enum Phase {
-        case bottle
-        case people
-        case simulation
     }
 }

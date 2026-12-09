@@ -6,6 +6,7 @@ enum VesumColors {
     static let textPrimary = Color("TextPrimary")
     static let textSecondary = Color("TextSecondary")
     static let outline = Color("Outline")
+    static let ivory = Color("Ivory")
     static let forest = Color("Forest")
     static let sage = Color("Sage")
     static let terracotta = Color("Terracotta")
@@ -23,4 +24,11 @@ enum VesumSpacing {
     static let medium: CGFloat = 16
     static let large: CGFloat = 24
     static let extraLarge: CGFloat = 40
+}
+
+extension View {
+    func vesumNavigationBar() -> some View {
+        toolbar(.visible, for: .navigationBar)
+            .navigationBarTitleDisplayMode(.inline)
+    }
 }

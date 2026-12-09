@@ -8,26 +8,27 @@ struct ReflectionView: View {
     var body: some View {
         GeometryReader { geometry in
             let wide = geometry.size.width >= 760 && !dynamicTypeSize.isAccessibilitySize
+            let compact = !wide && !dynamicTypeSize.isAccessibilitySize && geometry.size.width >= 350
             let layout = wide
                 ? AnyLayout(HStackLayout(alignment: .top, spacing: VesumSpacing.large))
-                : AnyLayout(VStackLayout(alignment: .leading, spacing: VesumSpacing.large))
+                : AnyLayout(VStackLayout(alignment: .leading, spacing: VesumSpacing.medium))
 
             ScrollView {
-                VStack(alignment: .leading, spacing: VesumSpacing.large) {
+                VStack(alignment: .leading, spacing: VesumSpacing.medium) {
                     VStack(alignment: .leading, spacing: VesumSpacing.small) {
                         Text("Change the trace.")
                             .font(VesumTypography.title)
                             .accessibilityAddTraits(.isHeader)
                         Text("How we dispose of waste matters. So does how much we generate.")
-                            .font(VesumTypography.question)
+                            .font(.body)
                     }
                     .fixedSize(horizontal: false, vertical: true)
 
                     layout {
-                        alternative(.recovery, title: "Change its possible path",
+                        alternative(.recovery, compact: compact, title: "Change its possible path",
                                     message: "Sort for possible recovery.",
                                     detail: "Separate materials when suitable collection systems are available.")
-                        alternative(.reuse, title: "Prevent some waste",
+                        alternative(.reuse, compact: compact, title: "Prevent some waste",
                                     message: "Choose reusable options when practical.",
                                     detail: "Some everyday choices can avoid the need for disposable packaging.")
                     }
@@ -46,14 +47,17 @@ struct ReflectionView: View {
                     }
                     .fixedSize(horizontal: false, vertical: true)
 
-                    ClosingAction(title: "Explore again", action: onExploreAgain)
-
-                    Button(action: onSources) {
-                        Text("Sources & notes")
-                            .fixedSize(horizontal: false, vertical: true)
-                            .frame(maxWidth: .infinity, minHeight: 44)
+                    VStack(spacing: 0) {
+                        ClosingAction(title: "Explore again", action: onExploreAgain)
+                        Button(action: onSources) {
+                            Text("Sources & notes")
+                                .fixedSize(horizontal: false, vertical: true)
+                                .frame(maxWidth: .infinity, minHeight: 44)
+                        }
+                        .accessibilityLabel("Sources and notes")
                     }
-                    .accessibilityLabel("Sources and notes")
+                    .frame(maxWidth: 560)
+                    .frame(maxWidth: .infinity)
                 }
                 .frame(maxWidth: wide ? 940 : 560, alignment: .leading)
                 .padding(VesumSpacing.large)
@@ -62,24 +66,37 @@ struct ReflectionView: View {
         }
         .foregroundStyle(VesumColors.textPrimary)
         .background(VesumColors.background.ignoresSafeArea())
-        .toolbar(.visible, for: .navigationBar)
-        .navigationBarTitleDisplayMode(.inline)
+        .vesumNavigationBar()
     }
 
     private func alternative(
-        _ scene: ClosingIllustration.Scene, title: LocalizedStringKey,
+        _ scene: ClosingIllustration.Scene, compact: Bool, title: LocalizedStringKey,
         message: LocalizedStringKey, detail: LocalizedStringKey
     ) -> some View {
-        VStack(alignment: .leading, spacing: VesumSpacing.small) {
+        let layout = compact
+            ? AnyLayout(HStackLayout(alignment: .center, spacing: VesumSpacing.small))
+            : AnyLayout(VStackLayout(alignment: .leading, spacing: VesumSpacing.small))
+
+        return layout {
             ClosingIllustration(scene: scene)
-            Text(title)
-                .font(VesumTypography.question)
-                .accessibilityAddTraits(.isHeader)
-            Text(message).font(.headline)
-            Text(detail).foregroundStyle(VesumColors.textSecondary)
+                .frame(maxWidth: compact ? 104 : 320)
+                .frame(maxWidth: compact ? 104 : .infinity)
+
+            VStack(alignment: .leading, spacing: 4) {
+                Text(title)
+                    .font(compact ? .headline : VesumTypography.question)
+                    .accessibilityAddTraits(.isHeader)
+                Text(message).font(.subheadline.weight(.semibold))
+                Text(detail)
+                    .font(.subheadline)
+                    .foregroundStyle(VesumColors.textSecondary)
+            }
+            .fixedSize(horizontal: false, vertical: true)
+            .frame(maxWidth: .infinity, alignment: .leading)
         }
-        .fixedSize(horizontal: false, vertical: true)
+        .padding(VesumSpacing.small)
         .frame(maxWidth: .infinity, alignment: .leading)
+        .background(VesumColors.surface, in: RoundedRectangle(cornerRadius: 18))
     }
 }
 

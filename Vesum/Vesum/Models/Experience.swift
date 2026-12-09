@@ -11,6 +11,11 @@ enum ExperienceStep: Hashable {
     case reflection
 }
 
+enum AccumulationMoment {
+    case reveal
+    case simulation
+}
+
 struct WasteSimulation: Equatable {
     enum People: Int, CaseIterable {
         case one = 1, ten = 10, hundred = 100
@@ -40,6 +45,7 @@ struct WasteSimulation: Equatable {
 
 struct ExperienceState {
     private(set) var choice: DisposalChoice?
+    var accumulationMoment: AccumulationMoment = .reveal
     var simulation = WasteSimulation()
     var path: [ExperienceStep] = []
 
@@ -55,6 +61,7 @@ struct ExperienceState {
 
     mutating func continueFromConsequence() {
         guard case .consequence = path.last else { return }
+        accumulationMoment = .reveal
         path.append(.accumulation)
     }
 

@@ -48,8 +48,7 @@ struct RealityView: View {
         }
         .foregroundStyle(VesumColors.textPrimary)
         .background(VesumColors.background.ignoresSafeArea())
-        .toolbar(.visible, for: .navigationBar)
-        .navigationBarTitleDisplayMode(.inline)
+        .vesumNavigationBar()
         .toolbar {
             ToolbarItem(placement: .topBarTrailing) {
                 Button(action: onSources) {
