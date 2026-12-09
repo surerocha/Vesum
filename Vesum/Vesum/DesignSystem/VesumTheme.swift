@@ -2,6 +2,8 @@ import SwiftUI
 
 enum VesumColors {
     static let background = Color("Background")
+    static let choiceQuestion = Color("ChoiceQuestion")
+    static let choiceCardSurface = Color("ChoiceCardSurface")
     static let surface = Color("Surface")
     static let textPrimary = Color("TextPrimary")
     static let textSecondary = Color("TextSecondary")

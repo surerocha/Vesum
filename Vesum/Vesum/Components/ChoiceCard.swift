@@ -1,22 +1,33 @@
 import SwiftUI
 
 struct ChoiceCard: View {
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+    @ScaledMetric(relativeTo: .headline) private var labelSize = 19.0
     let choice: DisposalChoice
     let action: () -> Void
 
     var body: some View {
         Button(action: action) {
-            HStack(spacing: VesumSpacing.medium) {
-                Image(systemName: choice.symbol)
+            let iconSize: CGFloat = dynamicTypeSize.isAccessibilitySize ? 36 : 48
+            let tileSize: CGFloat = dynamicTypeSize.isAccessibilitySize ? 44 : 64
+
+            HStack(spacing: 14) {
+                Image(choice.icon)
+                    .resizable()
+                    .scaledToFit()
+                    .frame(width: iconSize, height: iconSize)
+                    .frame(width: tileSize, height: tileSize)
+                    .background(VesumColors.ivory, in: RoundedRectangle(cornerRadius: 18))
                     .accessibilityHidden(true)
                 Text(choice.title)
+                    .font(.system(size: labelSize, weight: .heavy, design: .rounded))
+                    .fixedSize(horizontal: false, vertical: true)
                     .frame(maxWidth: .infinity, alignment: .leading)
                 Image(systemName: "chevron.forward")
                     .font(.subheadline.weight(.semibold))
                     .accessibilityHidden(true)
             }
-            .font(.headline)
-            .padding(VesumSpacing.medium)
+            .padding(12)
             .frame(minHeight: 44)
             .contentShape(.rect)
         }
@@ -26,10 +37,10 @@ struct ChoiceCard: View {
 
 private struct ChoiceCardStyle: ButtonStyle {
     func makeBody(configuration: Configuration) -> some View {
-        let shape = RoundedRectangle(cornerRadius: 20)
+        let shape = RoundedRectangle(cornerRadius: 24)
         configuration.label
             .foregroundStyle(VesumColors.textPrimary)
-            .background(VesumColors.surface, in: shape)
+            .background(VesumColors.choiceCardSurface, in: shape)
             .overlay {
                 shape.strokeBorder(
                     configuration.isPressed ? VesumColors.textPrimary : VesumColors.outline,
@@ -47,10 +58,10 @@ extension DisposalChoice {
         }
     }
 
-    fileprivate var symbol: String {
+    fileprivate var icon: ImageResource {
         switch self {
-        case .generalWaste: "trash"
-        case .sortedForRecycling: "arrow.triangle.2.circlepath"
+        case .generalWaste: .choiceMixedBin
+        case .sortedForRecycling: .choiceSortedBin
         }
     }
 }
