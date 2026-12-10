@@ -1,174 +1,208 @@
 import SwiftUI
 
 struct CollectiveReveal: View {
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+    @State private var revealPhase = RevealPhase.bottle
+    @ScaledMetric(relativeTo: .title) private var titleSize = 28.0
+
     let titleFocus: AccessibilityFocusState<AccumulationMoment?>.Binding
     let onContinue: () -> Void
 
     var body: some View {
         GeometryReader { geometry in
+            let contentWidth: CGFloat = geometry.size.width >= 760 ? 480 : 362
+            let heightFraction = dynamicTypeSize.isAccessibilitySize ? 0.48 : 0.68
+            let illustrationWidth = min(contentWidth, max(0, geometry.size.width - 40), geometry.size.height * heightFraction)
+
             ScrollView {
                 VStack(alignment: .leading, spacing: VesumSpacing.medium) {
                     Text("You're not the only one.")
-                        .font(VesumTypography.title)
+                        .font(.system(size: titleSize, weight: .black, design: .rounded))
+                        .tracking(-0.84)
                         .accessibilityAddTraits(.isHeader)
                         .accessibilityFocused(titleFocus, equals: .reveal)
                         .fixedSize(horizontal: false, vertical: true)
 
-                    CrowdIllustration()
-                        .frame(maxWidth: 520)
+                    communityIllustration(width: illustrationWidth)
                         .frame(maxWidth: .infinity)
 
                     Text("And many others, every day.")
-                        .font(VesumTypography.question)
+                        .font(.system(.headline, design: .rounded, weight: .semibold))
+                        .foregroundStyle(VesumColors.warmYellow)
+                        .multilineTextAlignment(.center)
                         .fixedSize(horizontal: false, vertical: true)
+                        .frame(maxWidth: .infinity)
+
+                    Spacer(minLength: 0)
 
                     advanceButton
                 }
-                .frame(maxWidth: 520, alignment: .leading)
-                .padding(VesumSpacing.large)
+                .frame(maxWidth: contentWidth, alignment: .leading)
+                .padding(.horizontal, 20)
+                .padding(.top, VesumSpacing.small)
+                .padding(.bottom, VesumSpacing.medium)
                 .frame(maxWidth: .infinity)
                 .frame(minHeight: geometry.size.height)
             }
         }
         .foregroundStyle(VesumColors.ivory)
-        .background(VesumColors.forest.ignoresSafeArea(edges: .bottom))
+        .background(VesumColors.forest.ignoresSafeArea())
+        .tint(VesumColors.ivory)
+    }
+
+    private enum RevealPhase: Equatable {
+        case bottle, person, neighbors, community
+    }
+
+    private func communityIllustration(width: CGFloat) -> some View {
+        let phase = reduceMotion ? .community : revealPhase
+        let unit = width / 400
+        let fullyOpen = phase == .neighbors || phase == .community
+
+        return ZStack {
+            Color(.collectiveArtworkBackground)
+
+            crowdLayer(isOuter: false)
+                .opacity(fullyOpen ? 1 : 0)
+            crowdLayer(isOuter: true)
+                .opacity(phase == .community ? 1 : 0)
+
+            highlightHalo
+                .frame(width: unit * (phase == .bottle ? 350 : fullyOpen ? 106 : 214))
+
+            if phase == .bottle {
+                Canvas { context, size in
+                    var bottle = context
+                    bottle.translateBy(x: size.width / 2, y: size.height / 2)
+                    bottle.rotate(by: .degrees(9))
+                    bottle.scaleBy(x: unit * 0.68, y: unit * 0.68)
+                    BottleArtwork.draw(in: bottle)
+                }
+                .transition(.opacity)
+            } else {
+                highlightedPerson
+                    .frame(width: 70 * unit, height: 104 * unit)
+                    .scaleEffect(fullyOpen ? 1 : 1.85)
+                    .transition(.opacity)
+            }
+        }
+        .frame(width: width, height: width * 1.24)
+        .clipShape(RoundedRectangle(cornerRadius: width * 32 / 362, style: .circular))
+        .accessibilityElement(children: .ignore)
+        .accessibilityAddTraits(.isImage)
+        .accessibilityLabel("A community of people holding bottles. The person in the center is highlighted and labeled you.")
+        .task(id: reduceMotion) {
+            if reduceMotion {
+                revealPhase = .community
+                return
+            }
+            guard revealPhase != .community else { return }
+
+            do {
+                try await Task.sleep(for: .milliseconds(240))
+                withAnimation(.easeInOut(duration: 0.38)) { revealPhase = .person }
+                try await Task.sleep(for: .milliseconds(440))
+                withAnimation(.easeInOut(duration: 0.70)) { revealPhase = .neighbors }
+                try await Task.sleep(for: .milliseconds(310))
+                withAnimation(.easeOut(duration: 0.58)) { revealPhase = .community }
+            } catch {
+                // Leaving the reveal cancels the visual sequence.
+            }
+        }
+    }
+
+    private var highlightHalo: some View {
+        Canvas { context, size in
+            // Sample a solid patch of the original halo to match the portrait's color.
+            let artwork = context.resolve(Image(.collectiveCrowd))
+            let scale = size.width / 2
+            var halo = context
+            halo.clip(to: Path(ellipseIn: CGRect(origin: .zero, size: size)))
+            halo.scaleBy(x: scale, y: scale)
+            halo.translateBy(x: -157, y: -159)
+            halo.draw(artwork, in: CGRect(x: 0, y: 0, width: 400, height: 400))
+        }
+        .aspectRatio(1, contentMode: .fit)
+    }
+
+    private var highlightedPerson: some View {
+        Canvas { context, size in
+            let unit = size.width / 70
+            let artwork = context.resolve(Image(.collectiveCrowd))
+            let portrait = CGRect(x: 155, y: 146, width: 52, height: 70)
+            drawPortrait(portrait, at: CGPoint(x: size.width / 2, y: size.height * 0.59),
+                         scale: unit, artwork: artwork, in: context)
+
+            let label = Path(roundedRect: CGRect(x: size.width / 2 - 19 * unit, y: 4 * unit,
+                                                 width: 38 * unit, height: 17 * unit), cornerRadius: 8 * unit)
+            context.fill(label, with: .color(VesumColors.forest))
+            context.draw(Text("you").font(.system(size: 12 * unit, weight: .bold, design: .rounded))
+                .foregroundStyle(VesumColors.ivory), at: CGPoint(x: size.width / 2, y: 12.5 * unit))
+        }
+    }
+
+    private func crowdLayer(isOuter: Bool) -> some View {
+        Canvas { context, size in
+            let artwork = context.resolve(Image(.collectiveCrowd))
+            let portraits = [
+                CGRect(x: 95, y: 6, width: 50, height: 70),
+                CGRect(x: 192, y: 11, width: 52, height: 74),
+                CGRect(x: 266, y: 25, width: 49, height: 79),
+                CGRect(x: 215, y: 218, width: 48, height: 69)
+            ]
+            let positions: [CGPoint] = isOuter ? [
+                CGPoint(x: 37, y: 43), CGPoint(x: 112, y: 57), CGPoint(x: 189, y: 39),
+                CGPoint(x: 266, y: 56), CGPoint(x: 357, y: 43),
+                CGPoint(x: 36, y: 166), CGPoint(x: 364, y: 183),
+                CGPoint(x: 35, y: 252), CGPoint(x: 366, y: 270),
+                CGPoint(x: 36, y: 340), CGPoint(x: 362, y: 353),
+                CGPoint(x: 43, y: 439), CGPoint(x: 121, y: 454), CGPoint(x: 203, y: 431),
+                CGPoint(x: 288, y: 452), CGPoint(x: 362, y: 433)
+            ] : [
+                CGPoint(x: 70, y: 111), CGPoint(x: 154, y: 119), CGPoint(x: 240, y: 108),
+                CGPoint(x: 322, y: 124), CGPoint(x: 103, y: 185), CGPoint(x: 290, y: 191),
+                CGPoint(x: 119, y: 262), CGPoint(x: 281, y: 265),
+                CGPoint(x: 90, y: 337), CGPoint(x: 169, y: 339), CGPoint(x: 239, y: 325),
+                CGPoint(x: 313, y: 334), CGPoint(x: 100, y: 397), CGPoint(x: 283, y: 396)
+            ]
+            let unit = size.width / 400
+            let scales: [CGFloat] = [0.69, 0.73, 0.67, 0.71]
+
+            for (index, position) in positions.enumerated() {
+                let variation = (index + (isOuter ? 1 : 0)) % portraits.count
+                drawPortrait(portraits[variation], at: CGPoint(x: position.x * unit, y: position.y * unit),
+                             scale: unit * scales[variation], artwork: artwork, in: context)
+            }
+        }
+    }
+
+    private func drawPortrait(
+        _ portrait: CGRect, at center: CGPoint, scale: CGFloat,
+        artwork: GraphicsContext.ResolvedImage, in context: GraphicsContext
+    ) {
+        var drawing = context
+        drawing.translateBy(x: center.x, y: center.y)
+        drawing.scaleBy(x: scale, y: scale)
+        drawing.translateBy(x: -portrait.midX, y: -portrait.midY)
+        drawing.clip(to: Path(portrait))
+        drawing.draw(artwork, in: CGRect(x: 0, y: 0, width: 400, height: 400))
     }
 
     private var advanceButton: some View {
         Button(action: onContinue) {
-            Text("See how it adds up")
-                .font(.headline)
-                .fixedSize(horizontal: false, vertical: true)
-                .frame(maxWidth: .infinity, minHeight: 44)
+            HStack(spacing: VesumSpacing.small) {
+                Text("See how it adds up")
+                    .fixedSize(horizontal: false, vertical: true)
+                Image(systemName: "arrow.forward")
+                    .accessibilityHidden(true)
+            }
+            .font(.system(.headline, design: .rounded, weight: .bold))
+            .frame(maxWidth: .infinity, minHeight: 44)
         }
         .buttonStyle(.borderedProminent)
         .buttonBorderShape(.capsule)
         .tint(VesumColors.warmYellow)
         .foregroundStyle(VesumColors.forest)
-    }
-}
-
-private struct CrowdIllustration: View {
-    private let people: [Portrait] = [
-        .init(x: 58, y: 89, shirt: VesumColors.sage, skin: .ivory, hair: .bun, bottle: true),
-        .init(x: 147, y: 74, shirt: VesumColors.terracotta, skin: .terracotta, hair: .curly),
-        .init(x: 256, y: 77, shirt: VesumColors.warmYellow, skin: .ivory, hair: .short, bottle: true),
-        .init(x: 342, y: 94, shirt: VesumColors.forest, skin: .terracotta, hair: .long),
-        .init(x: 54, y: 211, shirt: VesumColors.terracotta, skin: .ivory, hair: .long, bottle: true),
-        .init(x: 124, y: 219, shirt: VesumColors.warmYellow, skin: .terracotta, hair: .short),
-        .init(x: 280, y: 209, shirt: VesumColors.sage, skin: .terracotta, hair: .bun),
-        .init(x: 348, y: 218, shirt: VesumColors.warmYellow, skin: .ivory, hair: .curly, bottle: true),
-        .init(x: 58, y: 334, shirt: VesumColors.forest, skin: .terracotta, hair: .curly),
-        .init(x: 152, y: 330, shirt: VesumColors.sage, skin: .ivory, hair: .short, bottle: true),
-        .init(x: 248, y: 335, shirt: VesumColors.terracotta, skin: .terracotta, hair: .long),
-        .init(x: 342, y: 328, shirt: VesumColors.forest, skin: .ivory, hair: .bun, bottle: true)
-    ]
-
-    var body: some View {
-        Canvas { context, size in
-            var artwork = context
-            artwork.scaleBy(x: size.width / 400, y: size.height / 400)
-
-            for (x, y, diameter) in [(28.0, 122.0, 6.0), (99, 128, 8), (302, 131, 7),
-                                     (368, 151, 5), (27, 268, 7), (108, 286, 5),
-                                     (205, 374, 7), (286, 274, 6), (361, 282, 8)] {
-                artwork.fill(Path(ellipseIn: CGRect(x: x, y: y, width: diameter, height: diameter)),
-                             with: .color(VesumColors.terracotta))
-            }
-
-            let highlight = Path(ellipseIn: CGRect(x: 150, y: 148, width: 100, height: 105))
-            artwork.fill(highlight, with: .color(VesumColors.warmYellow))
-            artwork.stroke(highlight, with: .color(VesumColors.forest), lineWidth: 2)
-
-            for person in people {
-                draw(person, in: artwork)
-            }
-
-            draw(.init(x: 200, y: 206, shirt: VesumColors.forest, skin: .ivory, hair: .curly, bottle: true),
-                 in: artwork, scale: 1.15)
-
-            let marker = Path(roundedRect: CGRect(x: 176, y: 140, width: 48, height: 25), cornerRadius: 12)
-            artwork.fill(marker, with: .color(VesumColors.forest))
-            artwork.draw(Text("you").font(.system(size: 16, weight: .bold, design: .rounded))
-                .foregroundStyle(VesumColors.ivory), at: CGPoint(x: 200, y: 152))
-        }
-        .aspectRatio(1, contentMode: .fit)
-        .background(VesumColors.ivory, in: RoundedRectangle(cornerRadius: 32))
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel("Illustration of many people with disposable bottles. The person in the center is highlighted and labeled you.")
-        .accessibilityAddTraits(.isImage)
-    }
-
-    private func draw(_ person: Portrait, in artwork: GraphicsContext, scale: CGFloat = 1) {
-        var portrait = artwork
-        portrait.translateBy(x: person.x, y: person.y)
-        portrait.scaleBy(x: scale, y: scale)
-
-        let ink = VesumColors.forest
-        if person.hair == .long {
-            portrait.fill(Path(roundedRect: CGRect(x: -22, y: -37, width: 44, height: 58), cornerRadius: 20),
-                          with: .color(ink))
-        } else if person.hair == .bun {
-            portrait.fill(Path(ellipseIn: CGRect(x: -10, y: -49, width: 20, height: 23)), with: .color(ink))
-        }
-
-        let shirt = Path { path in
-            path.move(to: CGPoint(x: -30, y: 34))
-            path.addQuadCurve(to: CGPoint(x: -9, y: 4), control: CGPoint(x: -30, y: 10))
-            path.addQuadCurve(to: CGPoint(x: 9, y: 4), control: CGPoint(x: 0, y: 15))
-            path.addQuadCurve(to: CGPoint(x: 30, y: 34), control: CGPoint(x: 30, y: 10))
-            path.addQuadCurve(to: CGPoint(x: -30, y: 34), control: CGPoint(x: 0, y: 42))
-            path.closeSubpath()
-        }
-        portrait.fill(shirt, with: .color(person.shirt))
-        portrait.stroke(shirt, with: .color(ink), lineWidth: 1.5)
-
-        let skin = person.skin == .ivory ? VesumColors.ivory : VesumColors.terracotta
-        let face = Path(ellipseIn: CGRect(x: -16, y: -32, width: 32, height: 38))
-        portrait.fill(face, with: .color(skin))
-        portrait.stroke(face, with: .color(ink), lineWidth: 1.5)
-
-        if person.hair == .curly {
-            for x: CGFloat in [-16, -7, 3, 12] {
-                portrait.fill(Path(ellipseIn: CGRect(x: x - 4, y: -36, width: 12, height: 14)), with: .color(ink))
-            }
-        } else {
-            let fringe = Path { path in
-                path.move(to: CGPoint(x: -18, y: -18))
-                path.addQuadCurve(to: CGPoint(x: 16, y: -26), control: CGPoint(x: -17, y: -48))
-                path.addQuadCurve(to: CGPoint(x: 1, y: -25), control: CGPoint(x: 12, y: -16))
-                path.addQuadCurve(to: CGPoint(x: -18, y: -18), control: CGPoint(x: -9, y: -17))
-                path.closeSubpath()
-            }
-            portrait.fill(fringe, with: .color(ink))
-        }
-
-        for x: CGFloat in [-7, 6] {
-            portrait.fill(Path(ellipseIn: CGRect(x: x, y: -15, width: 2.5, height: 3)), with: .color(ink))
-        }
-        let smile = Path { path in
-            path.move(to: CGPoint(x: -3, y: -7))
-            path.addQuadCurve(to: CGPoint(x: 4, y: -7), control: CGPoint(x: 0, y: -2))
-        }
-        portrait.stroke(smile, with: .color(ink), style: StrokeStyle(lineWidth: 1.5, lineCap: .round))
-
-        if person.bottle {
-            portrait.translateBy(x: 23, y: 18)
-            portrait.rotate(by: .degrees(17))
-            portrait.scaleBy(x: 0.17, y: 0.17)
-            BottleArtwork.draw(in: portrait)
-        }
-    }
-
-    private struct Portrait {
-        enum Skin { case ivory, terracotta }
-        enum Hair { case short, long, curly, bun }
-
-        let x: CGFloat
-        let y: CGFloat
-        let shirt: Color
-        let skin: Skin
-        let hair: Hair
-        var bottle = false
     }
 }
