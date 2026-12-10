@@ -3,7 +3,8 @@ import SwiftUI
 struct ConsequenceView: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
-    @AccessibilityFocusState(for: .voiceOver) private var stepFocused: Bool
+    @ScaledMetric(relativeTo: .title) private var titleSize = 28.0
+    @AccessibilityFocusState(for: .voiceOver) private var focusedStep: Int?
     @State private var progress: ConsequenceProgress
 
     let onTryOtherPath: () -> Void
@@ -17,49 +18,45 @@ struct ConsequenceView: View {
 
     var body: some View {
         GeometryReader { geometry in
-            let sideBySide = geometry.size.width >= 760 && !dynamicTypeSize.isAccessibilitySize
-            let layout = sideBySide
+            let wide = geometry.size.width >= 760 && !dynamicTypeSize.isAccessibilitySize
+            let layout = wide
                 ? AnyLayout(HStackLayout(alignment: .center, spacing: VesumSpacing.extraLarge))
-                : AnyLayout(VStackLayout(alignment: .leading, spacing: VesumSpacing.large))
+                : AnyLayout(VStackLayout(alignment: .leading, spacing: VesumSpacing.medium))
+            let artWidth = wide ? 440 : min(
+                dynamicTypeSize.isAccessibilitySize ? 240 : 362,
+                geometry.size.height * 0.51
+            )
 
             ScrollViewReader { scroll in
                 ScrollView {
-                    VStack(alignment: .leading, spacing: VesumSpacing.large) {
-                        Text(progress.heading)
-                            .font(VesumTypography.title)
-                            .fixedSize(horizontal: false, vertical: true)
-                            .accessibilityAddTraits(.isHeader)
-                            .id("consequence-heading")
+                    VStack(alignment: .leading, spacing: VesumSpacing.medium) {
+                        introduction
 
                         layout {
-                            ConsequencePath(progress: progress, reduceMotion: reduceMotion)
-                                .frame(maxWidth: 460)
+                            ConsequencePath(step: progress.step, reduceMotion: reduceMotion)
+                                .frame(maxWidth: artWidth)
                                 .frame(maxWidth: .infinity)
 
-                            stepContent
-                                .frame(maxWidth: 440, alignment: .leading)
-                        }
-
-                        if dynamicTypeSize.isAccessibilitySize {
-                            actions
+                            VStack(alignment: .leading, spacing: VesumSpacing.medium) {
+                                stepContent.id("current-consequence-step")
+                                actions
+                            }
+                            .frame(maxWidth: wide ? 400 : .infinity, alignment: .leading)
                         }
                     }
-                    .frame(maxWidth: sideBySide ? 920 : 560, alignment: .leading)
-                    .padding(VesumSpacing.large)
+                    .frame(maxWidth: wide ? 920 : 560, alignment: .leading)
+                    .padding(.horizontal, 20)
+                    .padding(.top, VesumSpacing.small)
+                    .padding(.bottom, VesumSpacing.large)
                     .frame(maxWidth: .infinity)
                 }
-                .onChange(of: progress.index) {
-                    scroll.scrollTo("consequence-heading", anchor: .top)
-                    stepFocused = true
+                .clipped()
+                .onChange(of: progress.index) { _, index in
+                    if dynamicTypeSize.isAccessibilitySize {
+                        scroll.scrollTo("current-consequence-step", anchor: .top)
+                    }
+                    focusedStep = index
                 }
-            }
-        }
-        .safeAreaInset(edge: .bottom, spacing: 0) {
-            if !dynamicTypeSize.isAccessibilitySize {
-                actions
-                    .padding(.horizontal, VesumSpacing.large)
-                    .padding(.vertical, VesumSpacing.small)
-                    .background(VesumColors.background)
             }
         }
         .foregroundStyle(VesumColors.textPrimary)
@@ -67,88 +64,170 @@ struct ConsequenceView: View {
         .vesumNavigationBar()
     }
 
-    private var stepContent: some View {
-        VStack(alignment: .leading, spacing: VesumSpacing.medium) {
-            VStack(alignment: .leading, spacing: VesumSpacing.small) {
-                HStack(spacing: VesumSpacing.small) {
-                    ForEach(progress.steps.indices, id: \.self) { index in
-                        Capsule()
-                            .fill(index == progress.index ? VesumColors.textPrimary : VesumColors.outline)
-                            .frame(width: index == progress.index ? 22 : 8, height: 8)
-                    }
-                }
-                .accessibilityHidden(true)
+    private var introduction: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            Text(progress.heading)
+                .font(.system(size: titleSize, weight: .black, design: .rounded))
+                .accessibilityAddTraits(.isHeader)
 
-                Text("Step \(progress.index + 1) of \(progress.steps.count)")
-                    .font(.subheadline.weight(.semibold))
-                    .foregroundStyle(VesumColors.textSecondary)
-
-                Text(progress.step.title)
-                    .font(VesumTypography.question)
-                    .fixedSize(horizontal: false, vertical: true)
-
-                Text(progress.step.explanation)
-                    .fixedSize(horizontal: false, vertical: true)
-                    .foregroundStyle(VesumColors.textSecondary)
-            }
-            .accessibilityElement(children: .combine)
-            .accessibilityAddTraits(.isHeader)
-            .accessibilityFocused($stepFocused)
-
-            if progress.isLast {
-                Text(progress.takeaway)
-                    .fixedSize(horizontal: false, vertical: true)
-                    .font(.body.weight(.semibold))
-            }
+            Text(progress.choice == .generalWaste
+                 ? "Mixed waste may go to final disposal without material recovery."
+                 : "Sorting can help materials reach recycling where collection and processing exist.")
+                .foregroundStyle(VesumColors.textSecondary)
         }
+        .fixedSize(horizontal: false, vertical: true)
+    }
+
+    private var stepContent: some View {
+        ZStack(alignment: .topLeading) {
+            if !dynamicTypeSize.isAccessibilitySize {
+                // Size the text area for the path so advancing does not move the controls.
+                ForEach(progress.steps.indices, id: \.self) { index in
+                    stepDescription(at: index)
+                        .hidden()
+                        .accessibilityHidden(true)
+                }
+            }
+
+            stepDescription(at: progress.index)
+                .accessibilityElement(children: .combine)
+                .accessibilityFocused($focusedStep, equals: progress.index)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    private func stepDescription(at index: Int) -> some View {
+        let step = progress.steps[index]
+
+        return VStack(alignment: .leading, spacing: 4) {
+            Text("Step \(index + 1) of \(progress.steps.count)")
+                .font(.subheadline.weight(.heavy))
+                .textCase(.uppercase)
+                .foregroundStyle(VesumColors.choiceQuestion)
+
+            Text(step.title)
+                .font(.system(.title3, design: .rounded, weight: .heavy))
+                .accessibilityAddTraits(.isHeader)
+
+            Text(step.explanation)
+                .foregroundStyle(VesumColors.textSecondary)
+        }
+        .fixedSize(horizontal: false, vertical: true)
     }
 
     private var actions: some View {
         VStack(spacing: VesumSpacing.small) {
-            Button(action: progress.isLast ? onContinue : { progress.advance() }) {
-                actionLabel(progress.isLast ? "Continue" : "Next")
-            }
-            .buttonStyle(.borderedProminent)
-            .tint(VesumColors.textPrimary)
-            .foregroundStyle(VesumColors.background)
-
-            ViewThatFits(in: .horizontal) {
-                HStack(spacing: VesumSpacing.medium) {
-                    secondaryActions
-                }
-                VStack(spacing: 0) {
-                    secondaryActions
+            if dynamicTypeSize.isAccessibilitySize {
+                progressIndicator
+                if progress.index > 0 { previousButton }
+                advanceButton
+            } else {
+                ViewThatFits(in: .horizontal) {
+                    stepRow(centerProgress: true)
+                    stepRow(centerProgress: false)
                 }
             }
-        }
-        .frame(maxWidth: 560)
-        .frame(maxWidth: .infinity)
-    }
 
-    @ViewBuilder
-    private var secondaryActions: some View {
-        if progress.index > 0 {
-            Button {
-                progress.goBack()
-            } label: {
-                Text("Previous step")
-                    .padding(.horizontal, VesumSpacing.small)
-                    .frame(minWidth: 44, minHeight: 44)
-            }
-        }
-
-        if progress.isLast {
-            Button(action: onTryOtherPath) {
-                Text("Try the other path")
-                    .padding(.horizontal, VesumSpacing.small)
-                    .frame(minWidth: 44, minHeight: 44)
+            if progress.isLast {
+                Button(action: onTryOtherPath) {
+                    Text("Try the other path")
+                        .fontWeight(.semibold)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .frame(maxWidth: .infinity, minHeight: 44)
+                }
             }
         }
     }
 
-    private func actionLabel(_ title: LocalizedStringKey) -> some View {
-        Text(title)
-            .font(.headline)
-            .frame(maxWidth: .infinity, minHeight: 44)
+    private func stepRow(centerProgress: Bool) -> some View {
+        HStack(spacing: VesumSpacing.small) {
+            ZStack(alignment: .leading) {
+                if centerProgress {
+                    advanceLabel("Next step", symbol: "chevron.forward")
+                        .hidden()
+                        .accessibilityHidden(true)
+                }
+
+                if progress.index > 0 { previousButton }
+            }
+
+            progressIndicator
+                .fixedSize(horizontal: true, vertical: false)
+                .frame(maxWidth: .infinity)
+
+            advanceButton
+        }
+    }
+
+    private var advanceButton: some View {
+        Button {
+            if progress.isLast {
+                onContinue()
+            } else {
+                progress.advance()
+            }
+        } label: {
+            ZStack(alignment: .center) {
+                advanceLabel("Next step", symbol: "chevron.forward")
+                    .hidden()
+                    .accessibilityHidden(true)
+
+                advanceLabel(
+                    progress.isLast ? "Zoom out" : "Next step",
+                    symbol: progress.isLast ? "arrow.forward" : "chevron.forward"
+                )
+            }
+            .foregroundStyle(progress.isLast ? VesumColors.ivory : VesumColors.textPrimary)
+            .background(progress.isLast ? VesumColors.forest : VesumColors.surface, in: Capsule())
+            .contentShape(Capsule())
+        }
+        .buttonStyle(.borderless)
+        .accessibilityHint(progress.isLast ? "Continue to the collective perspective." : "")
+    }
+
+    private func advanceLabel(_ title: LocalizedStringKey, symbol: String) -> some View {
+        HStack(spacing: VesumSpacing.small) {
+            Text(title)
+                .fixedSize(horizontal: false, vertical: true)
+            Image(systemName: symbol)
+                .frame(width: 20)
+                .accessibilityHidden(true)
+        }
+        .font(.body.weight(.semibold))
+        .padding(.horizontal, VesumSpacing.medium)
+        .frame(minHeight: 44)
+        .fixedSize(horizontal: !dynamicTypeSize.isAccessibilitySize, vertical: false)
+    }
+
+    private var previousButton: some View {
+        Button {
+            progress.goBack()
+        } label: {
+            Group {
+                if dynamicTypeSize.isAccessibilitySize {
+                    Label("Previous step", systemImage: "arrow.left")
+                        .fixedSize(horizontal: false, vertical: true)
+                        .padding(.horizontal, VesumSpacing.medium)
+                } else {
+                    Label("Previous step", systemImage: "arrow.left")
+                        .labelStyle(.iconOnly)
+                }
+            }
+            .frame(minWidth: 44, minHeight: 44)
+            .contentShape(Capsule())
+        }
+        .buttonStyle(.borderless)
+        .background(VesumColors.surface, in: Capsule())
+    }
+
+    private var progressIndicator: some View {
+        HStack(spacing: 6) {
+            ForEach(progress.steps.indices, id: \.self) { index in
+                Capsule()
+                    .fill(index <= progress.index ? VesumColors.textPrimary : VesumColors.outline)
+                    .frame(width: index == progress.index ? 24 : 8, height: 8)
+            }
+        }
+        .accessibilityHidden(true)
     }
 }

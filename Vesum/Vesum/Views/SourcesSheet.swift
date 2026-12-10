@@ -63,7 +63,7 @@ struct SourcesSheet: View {
                     divider
 
                     section("Local conditions") {
-                        Text("Waste management also depends on collection infrastructure, businesses, public policies and local conditions.")
+                        Text("Waste management also depends on collection infrastructure, businesses, public policies and local conditions. Once mixed with general waste, recovering materials can become more difficult.")
                     }
                 }
                 .frame(maxWidth: 620, alignment: .leading)

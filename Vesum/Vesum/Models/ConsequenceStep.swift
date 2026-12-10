@@ -54,15 +54,6 @@ struct ConsequenceProgress {
         }
     }
 
-    var takeaway: String {
-        switch choice {
-        case .generalWaste:
-            "Once mixed with general waste, recovering materials can become more difficult."
-        case .sortedForRecycling:
-            "Sorting can help materials reach recycling, but recovery depends on local systems."
-        }
-    }
-
     var step: ConsequenceStep { steps[index] }
     var isLast: Bool { index == steps.count - 1 }
 
