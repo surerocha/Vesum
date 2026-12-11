@@ -6,19 +6,10 @@
   "images": [
     {
       "idiom": "universal",
-      "filename": "hero.png",
-      "scale": "3x"
-    },
-    {
-      "idiom": "universal",
-      "filename": "isolated.png",
-      "scale": "1x",
-      "appearances": [
-        {
-          "appearance": "luminosity",
-          "value": "dark"
-        }
-      ]
+      "filename": "ChoiceBottle.pdf"
     }
-  ]
+  ],
+  "properties": {
+    "preserves-vector-representation": true
+  }
 }

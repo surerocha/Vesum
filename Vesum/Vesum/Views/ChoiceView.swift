@@ -2,6 +2,8 @@ import SwiftUI
 
 struct ChoiceView: View {
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.scenePhase) private var scenePhase
     @ScaledMetric(relativeTo: .title3) private var wordmarkSize = 22.0
     @ScaledMetric(relativeTo: .largeTitle) private var titleSize = 32.0
     @ScaledMetric(relativeTo: .title2) private var questionSize = 20.0
@@ -82,12 +84,37 @@ struct ChoiceView: View {
     }
 
     private func illustration(limit: CGFloat) -> some View {
-        Image(.choiceBottle)
+        Image(.choiceBackdrop)
             .resizable()
             .scaledToFit()
+            .overlay { floatingArtwork }
+            .allowsHitTesting(false)
             .frame(maxWidth: limit)
             .frame(maxWidth: .infinity)
             .accessibilityHidden(true)
+    }
+
+    private var floatingArtwork: some View {
+        GeometryReader { geometry in
+            let unit = geometry.size.width / 362
+            TimelineView(.animation(minimumInterval: 1.0 / 30, paused: reduceMotion || scenePhase != .active)) { timeline in
+                let time = reduceMotion ? 0 : timeline.date.timeIntervalSinceReferenceDate
+                let lift = sin(time * 1.55)
+                let drift = sin(time * 0.85)
+
+                ZStack {
+                    Image(.choiceTraces)
+                        .resizable()
+                        .rotationEffect(.degrees(3 * drift))
+                        .offset(x: 3 * unit * drift, y: 5 * unit * sin(time * 1.1))
+
+                    Image(.choiceBottle)
+                        .resizable()
+                        .rotationEffect(.degrees(1.8 * sin(time * 1.05)))
+                        .offset(x: 2 * unit * drift, y: -7 * unit * lift)
+                }
+            }
+        }
     }
 
     private func illustrationLimit(for height: CGFloat) -> CGFloat {
