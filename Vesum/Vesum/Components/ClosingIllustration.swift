@@ -1,11 +1,18 @@
 import SwiftUI
 
-struct ClosingIllustration: View {
+struct ClosingIllustration: View, Animatable {
     enum Scene {
         case scale, recovery, reuse, traces
     }
 
     let scene: Scene
+    var revealProgress: Double = 1
+    var motionTime: TimeInterval? = nil
+
+    var animatableData: Double {
+        get { revealProgress }
+        set { revealProgress = newValue }
+    }
 
     var body: some View {
         Canvas { context, size in
@@ -39,19 +46,47 @@ struct ClosingIllustration: View {
             path.addQuadCurve(to: CGPoint(x: 18, y: 146), control: CGPoint(x: 35, y: 207))
             path.closeSubpath()
         }
-        drawing.fill(ground, with: .color(VesumColors.forest))
+        // Stagger the layers of the illustration without encoding quantities.
+        func layer(start: Double, rise: CGFloat = 5) -> GraphicsContext {
+            var layer = drawing
+            let fraction = min(1, max(0, (revealProgress - start) / 0.34))
+            layer.opacity = fraction * fraction * (3 - 2 * fraction)
+            layer.translateBy(x: 0, y: rise * (1 - layer.opacity))
+            return layer
+        }
 
-        for (x, y, angle) in [(80.0, 104.0, -19.0), (210, 133, 15), (147, 152, -12)] {
-            carton(object(drawing, x: x, y: y, angle: angle), color: VesumColors.warmYellow)
+        func floating(_ context: GraphicsContext, x: CGFloat, y: CGFloat, angle: Double, phase: Double) -> GraphicsContext {
+            guard let time = motionTime else { return object(context, x: x, y: y, angle: angle) }
+            let wave = time * 1.35 + phase
+            return object(context, x: x + 1.3 * cos(time * 0.85 + phase),
+                          y: y + 3 * sin(wave), angle: angle + 2 * sin(time + phase))
         }
-        for (x, y, angle) in [(122.0, 77.0, 14.0), (258, 122, -14), (56, 150, 21)] {
-            can(object(drawing, x: x, y: y, angle: angle))
-        }
+
+        let base = layer(start: 0, rise: 0)
+        base.fill(ground, with: .color(VesumColors.sage.opacity(0.42)))
+        let back = layer(start: 0.12)
+        carton(floating(back, x: 75, y: 105, angle: -14, phase: 0.4), color: VesumColors.warmYellow)
+        can(floating(back, x: 133, y: 68, angle: 13, phase: 2.1))
         painted(bag(in: CGRect(x: -25, y: -24, width: 50, height: 48)),
-                in: object(drawing, x: 189, y: 79, angle: 13), color: VesumColors.sage)
-        bottle(drawing, x: 112, y: 132, scale: 0.31, angle: -32)
-        bottle(drawing, x: 228, y: 82, scale: 0.25, angle: 36)
-        traces(drawing, points: [(33, 63, 11), (274, 55, 14), (296, 160, 10), (69, 195, 8)])
+                in: floating(layer(start: 0.23), x: 189, y: 80, angle: 13, phase: 4.2), color: VesumColors.sage)
+        can(floating(layer(start: 0.27), x: 254, y: 120, angle: -14, phase: 1.2))
+
+        let front = layer(start: 0.39)
+        carton(floating(front, x: 153, y: 149, angle: -8, phase: 3.4), color: VesumColors.terracotta)
+        carton(floating(front, x: 210, y: 138, angle: 15, phase: 0.8), color: VesumColors.warmYellow)
+        can(floating(front, x: 55, y: 153, angle: 21, phase: 4.7))
+
+        let details = layer(start: 0.66)
+        let pet = details.resolve(Image(.simulationBottle))
+        for (x, y, angle, phase) in [(109.0, 125.0, -25.0, 1.5), (232, 65, 29, 5.3)] {
+            let local = floating(details, x: x, y: y, angle: angle, phase: phase)
+            local.draw(pet, in: CGRect(x: -15, y: -35, width: 30, height: 70))
+        }
+        var dots = details
+        if let time = motionTime {
+            dots.translateBy(x: 2 * sin(time * 0.8), y: 4 * cos(time * 1.1))
+        }
+        traces(dots, points: [(33, 63, 9), (274, 55, 12), (296, 160, 8), (69, 195, 6)])
     }
 
     private func drawRecovery(_ drawing: GraphicsContext) {

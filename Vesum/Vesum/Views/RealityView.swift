@@ -2,48 +2,69 @@ import SwiftUI
 
 struct RealityView: View {
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
-    @ScaledMetric(relativeTo: .largeTitle) private var numberSize = 76.0
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.scenePhase) private var scenePhase
+    @Environment(\.colorSchemeContrast) private var contrast
+    @ScaledMetric(relativeTo: .largeTitle) private var numberSize = 90.0
+    @ScaledMetric(relativeTo: .title2) private var unitSize = 25.0
+    @State private var revealed = false
+
     let onContinue: () -> Void
     let onSources: () -> Void
 
     var body: some View {
         GeometryReader { geometry in
             let wide = geometry.size.width >= 760 && !dynamicTypeSize.isAccessibilitySize
+            let artworkWidth = min(440, (geometry.size.width - 80) * 0.48)
+            let textWidth = wide
+                ? min(940, geometry.size.width - 40) - artworkWidth - VesumSpacing.extraLarge
+                : min(520, geometry.size.width - 40)
             let layout = wide
                 ? AnyLayout(HStackLayout(alignment: .center, spacing: VesumSpacing.extraLarge))
-                : AnyLayout(VStackLayout(alignment: .leading, spacing: VesumSpacing.large))
+                : AnyLayout(VStackLayout(alignment: .leading, spacing: 0))
 
             ScrollView {
-                VStack(alignment: .leading, spacing: VesumSpacing.large) {
-                    Text("And that's just one kind of waste.")
-                        .font(VesumTypography.title)
-                        .fixedSize(horizontal: false, vertical: true)
-                        .accessibilityAddTraits(.isHeader)
-
+                VStack(alignment: .leading, spacing: VesumSpacing.medium) {
                     layout {
-                        estimate
-                        ClosingIllustration(scene: .scale)
-                            .frame(maxWidth: 470)
+                        VStack(alignment: .leading, spacing: VesumSpacing.small) {
+                            Text("And that's just one kind of waste.")
+                                .font(.system(.title, design: .rounded, weight: .bold))
+                                .fixedSize(horizontal: false, vertical: true)
+                                .accessibilityAddTraits(.isHeader)
+                            estimate(width: textWidth)
+                            Text("ABREMA · Panorama 2025")
+                                .font(.footnote)
+                                .foregroundStyle(secondaryInk)
+                                .fixedSize(horizontal: false, vertical: true)
+                                .accessibilityLabel(BrazilWasteEstimate.credit)
+                        }
+                        .frame(maxWidth: .infinity, alignment: .leading)
+
+                        wasteArtwork
+                            .frame(width: wide ? artworkWidth : nil, height: wide ? artworkWidth * 210 / 320 : nil)
+                            .frame(maxWidth: wide ? 440 : 390)
                             .frame(maxWidth: .infinity)
                     }
 
-                    if dynamicTypeSize.isAccessibilitySize {
+                    if wide || dynamicTypeSize.isAccessibilitySize {
                         continueButton
+                            .frame(maxWidth: 440)
                     }
                 }
-                .frame(maxWidth: wide ? 940 : 560, alignment: .leading)
-                .padding(VesumSpacing.large)
-                .frame(maxWidth: .infinity)
+                .frame(maxWidth: wide ? 940 : 520, alignment: .leading)
+                .padding(.horizontal, 20)
+                .padding(.vertical, VesumSpacing.medium)
+                .frame(maxWidth: .infinity, minHeight: wide ? geometry.size.height : nil)
             }
-        }
-        .safeAreaInset(edge: .bottom, spacing: 0) {
-            if !dynamicTypeSize.isAccessibilitySize {
-                continueButton
-                    .frame(maxWidth: 560)
-                    .padding(.horizontal, VesumSpacing.large)
-                    .padding(.vertical, VesumSpacing.small)
-                    .frame(maxWidth: .infinity)
-                    .background(VesumColors.background)
+            .safeAreaInset(edge: .bottom, spacing: 0) {
+                if !wide && !dynamicTypeSize.isAccessibilitySize {
+                    continueButton
+                        .frame(maxWidth: 520)
+                        .padding(.horizontal, 20)
+                        .padding(.vertical, VesumSpacing.small)
+                        .frame(maxWidth: .infinity)
+                        .background(VesumColors.background)
+                }
             }
         }
         .foregroundStyle(VesumColors.textPrimary)
@@ -58,30 +79,55 @@ struct RealityView: View {
                 .accessibilityLabel("Sources and notes")
             }
         }
+        .onAppear { revealed = true }
     }
 
-    private var estimate: some View {
-        VStack(alignment: .leading, spacing: VesumSpacing.small) {
-            ViewThatFits(in: .horizontal) {
+    private var wasteArtwork: some View {
+        TimelineView(.animation(minimumInterval: 1.0 / 30, paused: reduceMotion || scenePhase != .active)) { timeline in
+            ClosingIllustration(
+                scene: .scale,
+                revealProgress: revealed || reduceMotion ? 1 : 0,
+                motionTime: reduceMotion ? nil : timeline.date.timeIntervalSinceReferenceDate
+            )
+            .animation(reduceMotion ? nil : .linear(duration: 0.9).delay(0.1), value: revealed)
+        }
+    }
+
+    private var secondaryInk: Color {
+        contrast == .increased ? VesumColors.textPrimary : VesumColors.textSecondary
+    }
+
+    private func estimate(width: CGFloat) -> some View {
+        let size = min(numberSize, max(1, width) * 0.45)
+
+        return VStack(alignment: .leading, spacing: 12) {
+            VStack(alignment: .leading, spacing: 0) {
                 Text(BrazilWasteEstimate.value)
-                    .font(.system(size: numberSize, weight: .black, design: .rounded))
-                    .fixedSize()
-                Text(BrazilWasteEstimate.value)
-                    .font(VesumTypography.title)
+                    .font(.system(size: size, weight: .black, design: .rounded))
+                    .lineLimit(1)
+                    // Remove the unused descender space beneath the digits.
+                    .padding(.bottom, -size * 0.21)
+                Text(BrazilWasteEstimate.unit)
+                    .font(.system(size: unitSize, weight: .bold, design: .rounded))
             }
-            Text(BrazilWasteEstimate.unit).font(VesumTypography.question)
             Text(BrazilWasteEstimate.context)
-            Text(BrazilWasteEstimate.credit)
-                .font(.subheadline)
-                .foregroundStyle(VesumColors.textSecondary)
+                .foregroundStyle(secondaryInk)
         }
         .fixedSize(horizontal: false, vertical: true)
-        .frame(maxWidth: .infinity, alignment: .leading)
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel("Estimated \(BrazilWasteEstimate.value) \(BrazilWasteEstimate.unit) of municipal solid waste generated in Brazil in 2024. \(BrazilWasteEstimate.credit)")
+        .accessibilityLabel("Estimated \(BrazilWasteEstimate.value) \(BrazilWasteEstimate.unit) of municipal solid waste generated in Brazil in 2024.")
     }
 
     private var continueButton: some View {
-        ClosingAction(title: "What can change?", action: onContinue)
+        Button(action: onContinue) {
+            Text("What can change?")
+                .font(.system(.headline, design: .rounded, weight: .bold))
+                .fixedSize(horizontal: false, vertical: true)
+                .frame(maxWidth: .infinity, minHeight: 44)
+        }
+        .buttonStyle(.borderedProminent)
+        .buttonBorderShape(.roundedRectangle(radius: 18))
+        .tint(VesumColors.forest)
+        .foregroundStyle(VesumColors.ivory)
     }
 }
