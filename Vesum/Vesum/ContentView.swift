@@ -22,8 +22,7 @@ struct ContentView: View {
                     case .accumulation:
                         AccumulationView(
                             moment: $experience.accumulationMoment,
-                            simulation: $experience.simulation,
-                            choice: experience.choice
+                            simulation: $experience.simulation
                         ) {
                             experience.continueFromAccumulation()
                         }

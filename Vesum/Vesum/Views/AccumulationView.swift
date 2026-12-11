@@ -4,10 +4,10 @@ struct AccumulationView: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.accessibilityVoiceOverEnabled) private var voiceOverEnabled
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+    @Environment(\.colorSchemeContrast) private var contrast
     @AccessibilityFocusState(for: .voiceOver) private var focusedMoment: AccumulationMoment?
     @Binding var moment: AccumulationMoment
     @Binding var simulation: WasteSimulation
-    let choice: DisposalChoice?
     let onContinue: () -> Void
 
     @State private var didAdjustControls = false
@@ -18,7 +18,9 @@ struct AccumulationView: View {
             switch moment {
             case .reveal:
                 CollectiveReveal(titleFocus: $focusedMoment) {
-                    show(.simulation)
+                    withAnimation(reduceMotion ? nil : .easeInOut(duration: 0.22)) {
+                        moment = .simulation
+                    }
                 }
                 .transition(.opacity)
             case .simulation:
@@ -49,33 +51,31 @@ struct AccumulationView: View {
                         }
                         VStack(alignment: .leading, spacing: VesumSpacing.medium) {
                             controls
-                            if let choice {
-                                Text(context(for: choice))
-                                    .font(.subheadline)
-                                    .foregroundStyle(VesumColors.ivory.opacity(0.85))
+                            if wide {
+                                simulationFooter
                             }
-                            takeaway
                         }
                         .frame(maxWidth: wide ? 360 : .infinity)
                     }
 
                     if dynamicTypeSize.isAccessibilitySize {
-                        simulationActions
+                        simulationFooter
                     }
                 }
                 .frame(maxWidth: wide ? 940 : 560, alignment: .leading)
                 .padding(.horizontal, 20)
                 .padding(.vertical, VesumSpacing.small)
-                .frame(maxWidth: .infinity)
+                .frame(maxWidth: .infinity, minHeight: wide ? geometry.size.height : nil)
             }
-        }
-        .safeAreaInset(edge: .bottom, spacing: 0) {
-            if !dynamicTypeSize.isAccessibilitySize {
-                simulationActions
-                    .frame(maxWidth: 560)
-                    .padding(.horizontal, 20)
-                    .frame(maxWidth: .infinity)
-                    .background(VesumColors.forest)
+            .safeAreaInset(edge: .bottom, spacing: 0) {
+                if !wide && !dynamicTypeSize.isAccessibilitySize {
+                    simulationFooter
+                        .frame(maxWidth: 560)
+                        .padding(.horizontal, 20)
+                        .frame(maxWidth: .infinity)
+                        .padding(.vertical, VesumSpacing.small)
+                        .background(VesumColors.forest)
+                }
             }
         }
         .foregroundStyle(VesumColors.ivory)
@@ -95,10 +95,16 @@ struct AccumulationView: View {
 
     private var counter: some View {
         VStack(alignment: .leading, spacing: VesumSpacing.small) {
-            Text("One seems small. Until it adds up.")
-                .font(.system(.headline, design: .rounded))
-                .accessibilityAddTraits(.isHeader)
-                .accessibilityFocused($focusedMoment, equals: .simulation)
+            VStack(alignment: .leading, spacing: 2) {
+                Text("One seems small.")
+                    .font(.system(.title3, design: .rounded, weight: .semibold))
+                    .foregroundStyle(secondaryInk)
+                Text("Until it adds up.")
+                    .font(.system(.largeTitle, design: .rounded, weight: .black))
+            }
+            .accessibilityElement(children: .combine)
+            .accessibilityAddTraits(.isHeader)
+            .accessibilityFocused($focusedMoment, equals: .simulation)
 
             ViewThatFits(in: .horizontal) {
                 HStack(alignment: .firstTextBaseline, spacing: VesumSpacing.small) {
@@ -118,16 +124,6 @@ struct AccumulationView: View {
             Text("\(peopleLabel(simulation.people.rawValue)) × \(daysLabel(simulation.days.rawValue))")
                 .font(.subheadline.weight(.medium))
                 .accessibilityHidden(true)
-
-            Text("Hypothetical example — not an actual consumption average.")
-                .font(.footnote.weight(.semibold))
-                .foregroundStyle(VesumColors.warmYellow)
-                .padding(.horizontal, 10)
-                .padding(.vertical, 4)
-                .overlay {
-                    RoundedRectangle(cornerRadius: 14)
-                        .strokeBorder(VesumColors.warmYellow.opacity(0.65))
-                }
         }
         .fixedSize(horizontal: false, vertical: true)
     }
@@ -140,29 +136,37 @@ struct AccumulationView: View {
     }
 
     private var unitLabel: some View {
-        Text(simulation.totalBottles == 1 ? "bottle used" : "bottles used")
+        Text(simulation.totalBottles == 1 ? "bottle" : "bottles")
             .font(.system(.headline, design: .rounded))
     }
 
-    private var controls: some View {
-        VStack(alignment: .leading, spacing: VesumSpacing.small) {
-            segments("People", options: WasteSimulation.People.allCases, selection: $simulation.people, label: peopleLabel)
-            segments("Days", options: WasteSimulation.Days.allCases, selection: $simulation.days, label: daysLabel)
-        }
-        .padding(VesumSpacing.small)
-        .background(VesumColors.ivory.opacity(0.08), in: RoundedRectangle(cornerRadius: 24))
+    private var secondaryInk: Color {
+        VesumColors.ivory.opacity(contrast == .increased ? 1 : 0.86)
     }
 
-    private var takeaway: some View {
-        VStack(spacing: 2) {
-            Text("The bottle didn't change.")
-            Text("Our perspective did.")
-                .foregroundStyle(VesumColors.warmYellow)
+    private var controls: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            segments("People", options: WasteSimulation.People.allCases, selection: $simulation.people, label: peopleLabel)
+            segments("Days", options: WasteSimulation.Days.allCases, selection: $simulation.days, label: daysLabel)
+            Text("Hypothetical example — one bottle per person, per day.")
+                .font(.footnote)
+                .foregroundStyle(secondaryInk)
+                .fixedSize(horizontal: false, vertical: true)
         }
-        .font(.system(.headline, design: .rounded, weight: .black))
-        .multilineTextAlignment(.center)
+    }
+
+    private var simulationFooter: some View {
+        VStack(spacing: 12) {
+            let emphasis = Text("Our perspective did.").bold().foregroundStyle(VesumColors.ivory)
+            Text("The bottle didn't change. \(emphasis)")
+                .font(.subheadline)
+                .foregroundStyle(secondaryInk)
+                .multilineTextAlignment(.center)
+                .fixedSize(horizontal: false, vertical: true)
+
+            continueButton
+        }
         .frame(maxWidth: .infinity)
-        .accessibilityElement(children: .combine)
     }
 
     private func segments<Option: RawRepresentable & Hashable>(
@@ -183,8 +187,8 @@ struct AccumulationView: View {
 
         return layout {
             Text(title)
-                .font(.subheadline.weight(.semibold))
-                .frame(minWidth: 54, alignment: .leading)
+                .font(.body.weight(.semibold))
+                .frame(minWidth: 74, alignment: .leading)
                 .accessibilityHidden(true)
 
             if dynamicTypeSize.isAccessibilitySize {
@@ -208,61 +212,58 @@ struct AccumulationView: View {
                         Button {
                             updatingSelection.wrappedValue = option
                         } label: {
-                            Text(label(option.rawValue))
-                                .font(.footnote.weight(selected ? .bold : .medium))
+                            Text(option.rawValue, format: .number)
+                                .font(.body.weight(selected ? .bold : .medium))
                                 .multilineTextAlignment(.center)
                                 .padding(.horizontal, 2)
                                 .padding(.vertical, 4)
                                 .frame(minWidth: 44, maxWidth: .infinity, minHeight: 44)
                                 .background {
                                     if selected {
-                                        Capsule().fill(VesumColors.warmYellow)
-                                            .overlay { Capsule().strokeBorder(VesumColors.forest) }
+                                        RoundedRectangle(cornerRadius: 10)
+                                            .fill(VesumColors.ivory)
                                     }
                                 }
                                 .foregroundStyle(selected ? VesumColors.forest : VesumColors.ivory)
-                                .contentShape(Capsule())
+                                .contentShape(Rectangle())
                         }
                         .buttonStyle(.plain)
+                        .accessibilityLabel(label(option.rawValue))
                         .accessibilityAddTraits(selected ? [.isSelected] : [])
                     }
                 }
                 .padding(3)
-                .background(VesumColors.ivory.opacity(0.10), in: Capsule())
+                .background(VesumColors.ivory.opacity(contrast == .increased ? 0.05 : 0.11),
+                            in: RoundedRectangle(cornerRadius: 13))
+                .overlay {
+                    if contrast == .increased {
+                        RoundedRectangle(cornerRadius: 13)
+                            .strokeBorder(VesumColors.ivory)
+                            .allowsHitTesting(false)
+                    }
+                }
                 .accessibilityElement(children: .contain)
                 .accessibilityLabel(Text(title))
             }
         }
     }
 
-    private var simulationActions: some View {
-        VStack(spacing: 0) {
-            Button(action: onContinue) {
-                HStack {
-                    Text("See the bigger picture")
-                    Image(systemName: "arrow.forward").accessibilityHidden(true)
-                }
-                    .font(.system(.headline, design: .rounded, weight: .bold))
-                    .multilineTextAlignment(.center)
-                    .frame(maxWidth: .infinity, minHeight: 44)
-            }
-            .buttonStyle(.borderedProminent)
-            .buttonBorderShape(.capsule)
-            .foregroundStyle(VesumColors.forest)
-            Button {
-                show(.reveal)
-            } label: {
-                Text("Back to the people")
+    private var continueButton: some View {
+        Button(action: onContinue) {
+            HStack {
+                Text("See the bigger picture")
                     .fixedSize(horizontal: false, vertical: true)
-                    .frame(maxWidth: .infinity, minHeight: 44)
+                Image(systemName: "arrow.forward")
+                    .accessibilityHidden(true)
             }
+            .font(.system(.headline, design: .rounded, weight: .bold))
+            .multilineTextAlignment(.center)
+            .frame(maxWidth: .infinity, minHeight: 44)
         }
-    }
-
-    private func show(_ nextMoment: AccumulationMoment) {
-        withAnimation(reduceMotion ? nil : .easeInOut(duration: 0.22)) {
-            moment = nextMoment
-        }
+        .buttonStyle(.borderedProminent)
+        .buttonBorderShape(.roundedRectangle(radius: 18))
+        .tint(VesumColors.warmYellow)
+        .foregroundStyle(VesumColors.forest)
     }
 
     private var bottleCount: String {
@@ -282,14 +283,5 @@ struct AccumulationView: View {
 
     private func daysLabel(_ value: Int) -> String {
         value == 1 ? "1 day" : "\(value) days"
-    }
-
-    private func context(for choice: DisposalChoice) -> String {
-        switch choice {
-        case .generalWaste:
-            "This bottle may not be recovered."
-        case .sortedForRecycling:
-            "Sorting can help its materials reach recovery."
-        }
     }
 }
