@@ -32,15 +32,9 @@ struct WasteSimulation: Equatable {
         people.rawValue * days.rawValue
     }
 
-    var bottlesPerGroup: Int {
-        switch totalBottles {
-        case ...30: 1
-        case ...300: 10
-        default: 100
-        }
-    }
-
-    var groupCount: Int { totalBottles / bottlesPerGroup }
+    // Each visual group represents one day of consumption.
+    var bottlesPerGroup: Int { people.rawValue }
+    var groupCount: Int { days.rawValue }
 }
 
 struct ExperienceState {

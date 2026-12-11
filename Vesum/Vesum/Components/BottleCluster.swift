@@ -1,42 +1,23 @@
 import SwiftUI
 
 struct BottleCluster: View {
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @State private var revealStart: Date?
 
     let simulation: WasteSimulation
     let reduceMotion: Bool
 
     private let tileDuration = 0.18
-    private let maximumStagger = 0.46
-    private let groupSize = CGSize(width: 42, height: 31)
+    private let maximumStagger = 0.68
+    private let groupSide: CGFloat = 100
 
     var body: some View {
-        VStack(alignment: .trailing, spacing: 0) {
-            if simulation.bottlesPerGroup > 1 {
-                Text("\(simulation.bottlesPerGroup) per group")
-                    .font(.footnote.weight(.semibold))
-                    .foregroundStyle(VesumColors.warmYellow)
-                    .multilineTextAlignment(.trailing)
-                    .fixedSize(horizontal: false, vertical: true)
-                    .accessibilityLabel("Each group represents \(simulation.bottlesPerGroup) bottles")
-                    .padding(.horizontal, 14)
-                    .padding(.top, VesumSpacing.small)
-            }
-
-            TimelineView(.animation(paused: revealStart == nil || reduceMotion)) { timeline in
-                let elapsed = revealStart.map { timeline.date.timeIntervalSince($0) }
-                bottles(elapsed: reduceMotion ? nil : elapsed)
-            }
-            .frame(height: 160)
-            .accessibilityHidden(true)
+        TimelineView(.animation(paused: revealStart == nil || reduceMotion)) { timeline in
+            let elapsed = revealStart.map { timeline.date.timeIntervalSince($0) }
+            periods(elapsed: reduceMotion ? nil : elapsed)
         }
-        .background(VesumColors.ivory.opacity(0.07), in: RoundedRectangle(cornerRadius: 22))
-        .overlay {
-            RoundedRectangle(cornerRadius: 22)
-                .strokeBorder(VesumColors.ivory.opacity(0.14))
-                .allowsHitTesting(false)
-                .accessibilityHidden(true)
-        }
+        .frame(maxWidth: .infinity, minHeight: 178)
+        .background { traces }
         .onChange(of: simulation) {
             revealStart = reduceMotion ? nil : .now
         }
@@ -53,42 +34,80 @@ struct BottleCluster: View {
         }
     }
 
-    private func bottles(elapsed: TimeInterval?) -> some View {
+    @ViewBuilder
+    private func periods(elapsed: TimeInterval?) -> some View {
+        switch simulation.days {
+        case .one:
+            period("Day 1", days: 0..<1, height: 142, elapsed: elapsed)
+                .frame(maxWidth: 148)
+        case .seven:
+            period("Week 1", days: 0..<7, height: 80, elapsed: elapsed)
+                .frame(maxWidth: 440)
+        case .thirty:
+            let row = dynamicTypeSize.isAccessibilitySize
+                ? AnyLayout(VStackLayout(spacing: 8))
+                : AnyLayout(HStackLayout(spacing: 10))
+            VStack(spacing: 6) {
+                ForEach([0, 2], id: \.self) { firstWeek in
+                    row {
+                        ForEach(firstWeek..<(firstWeek + 2), id: \.self) { week in
+                            let start = week * 7
+                            period("Week \(week + 1)", days: start..<(start + 7), height: 40, elapsed: elapsed)
+                        }
+                    }
+                }
+                period("Days 29–30", days: 28..<30, height: 40, elapsed: elapsed)
+            }
+        }
+    }
+
+    private func period(_ title: String, days: Range<Int>, height: CGFloat, elapsed: TimeInterval?) -> some View {
+        let shape = RoundedRectangle(cornerRadius: min(21, height * 0.42), style: .continuous)
+        let amount = days.count * simulation.bottlesPerGroup
+        let unit = amount == 1 ? "bottle" : "bottles"
+
+        return VStack(spacing: 2) {
+            bottles(days: days, elapsed: elapsed)
+                .padding(.horizontal, 6)
+                .padding(.vertical, 5)
+                .frame(maxWidth: days.count == 2 ? 60 : .infinity)
+                .frame(height: height)
+                .background(VesumColors.ivory.opacity(0.075), in: shape)
+                .overlay { shape.strokeBorder(VesumColors.ivory.opacity(0.16)) }
+            Text(title)
+                .font(.system(.caption, design: .rounded, weight: .semibold))
+                .foregroundStyle(VesumColors.ivory)
+                .fixedSize(horizontal: false, vertical: true)
+        }
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("\(title), \(amount) \(unit)")
+    }
+
+    private func bottles(days: Range<Int>, elapsed: TimeInterval?) -> some View {
         Canvas { context, size in
-            guard size.width >= 120 else { return }
-            let count = simulation.groupCount
-            let grouped = simulation.bottlesPerGroup > 1
-            let columns = count <= 7 ? count : max(1, min(8, Int((size.width - 16) / 32)))
-            let rows = (count + columns - 1) / columns
-            let rowHeight = min((size.height - 20) / CGFloat(rows), 92)
-            let cellWidth = min((size.width - 16) / CGFloat(columns), grouped ? 46 : rowHeight * 0.54)
+            let cellWidth = size.width / CGFloat(days.count)
             let artwork = context.resolve(Image(.simulationBottle))
             let group = context.resolveSymbol(id: simulation.bottlesPerGroup)
+            let stagger = min(0.065, maximumStagger / Double(max(simulation.groupCount - 1, 1)))
 
-            let stagger = min(0.045, maximumStagger / Double(max(count - 1, 1)))
-            for index in 0..<count {
+            for day in days {
                 let progress = elapsed.map {
-                    min(1, max(0, ($0 - Double(index) * stagger) / tileDuration))
+                    min(1, max(0, ($0 - Double(day) * stagger) / tileDuration))
                 } ?? 1
                 guard progress > 0 else { break }
                 let eased = 1 - pow(1 - progress, 3)
-                let row = index / columns
-                let rowCount = min(columns, count - row * columns)
-                let x = size.width / 2 + (CGFloat(index % columns) - CGFloat(rowCount - 1) / 2) * cellWidth
-                let y = size.height / 2 + (CGFloat(row) - CGFloat(rows - 1) / 2) * rowHeight
-
+                let x = (CGFloat(day - days.lowerBound) + 0.5) * cellWidth
                 var tile = context
                 tile.opacity = eased
-                tile.translateBy(x: x, y: y + (1 - eased) * 4)
+                tile.translateBy(x: x, y: size.height / 2 + (1 - eased) * 3)
                 let scale = 0.92 + 0.08 * eased
                 tile.scaleBy(x: scale, y: scale)
-
                 if let group {
-                    tile.scaleBy(x: (cellWidth - 4) / groupSize.width,
-                                 y: min(rowHeight - 5, groupSize.height) / groupSize.height)
+                    let ratio = min(cellWidth * 0.93, size.height) / groupSide
+                    tile.scaleBy(x: ratio, y: ratio)
                     tile.draw(group, at: .zero)
                 } else {
-                    let width = min(cellWidth - 3, (rowHeight - 4) * artwork.size.width / artwork.size.height)
+                    let width = min(cellWidth * 0.86, size.height * artwork.size.width / artwork.size.height)
                     draw(artwork, in: tile, x: 0, y: 0, width: width)
                 }
             }
@@ -100,19 +119,54 @@ struct BottleCluster: View {
         }
     }
 
+    private var traces: some View {
+        TimelineView(.animation(minimumInterval: 1.0 / 24, paused: reduceMotion)) { timeline in
+            let time = reduceMotion ? 0 : timeline.date.timeIntervalSinceReferenceDate
+            Canvas { context, size in
+                let colors = [VesumColors.terracotta, VesumColors.sage, VesumColors.warmYellow]
+                for index in 0..<20 {
+                    let phase = Double(index) * 2.4
+                    let x = size.width * (0.5 + 0.47 * sin(phase))
+                    let y = size.height * (0.5 + 0.44 * cos(phase * 1.8)) + 3 * sin(time * 0.8 + phase)
+                    var mark = context
+                    mark.translateBy(x: x, y: y)
+                    mark.rotate(by: .radians(phase + 0.3 * sin(time + phase)))
+                    mark.opacity = 0.38
+                    let ink = GraphicsContext.Shading.color(colors[index % colors.count])
+                    switch index % 4 {
+                    case 0:
+                        mark.stroke(Path(ellipseIn: CGRect(x: -3, y: -3, width: 6, height: 6)), with: ink, lineWidth: 1.3)
+                    case 1:
+                        let wave = Path { path in
+                            path.move(to: CGPoint(x: -5, y: 0))
+                            path.addCurve(to: CGPoint(x: 5, y: 0), control1: CGPoint(x: -1, y: -6),
+                                          control2: CGPoint(x: 1, y: 6))
+                        }
+                        mark.stroke(wave, with: ink, style: StrokeStyle(lineWidth: 1.6, lineCap: .round))
+                    default:
+                        mark.fill(Path(ellipseIn: CGRect(x: -2, y: -1.5, width: 4, height: 3)), with: ink)
+                    }
+                }
+            }
+        }
+        .allowsHitTesting(false)
+        .accessibilityHidden(true)
+    }
+
     private func groupArtwork(unit: Int) -> some View {
         Canvas { context, size in
-            let bounds = CGRect(origin: .zero, size: size).insetBy(dx: 0.5, dy: 0.5)
-            let crate = Path(roundedRect: bounds, cornerRadius: 6)
+            let bounds = CGRect(origin: .zero, size: size).insetBy(dx: 1.5, dy: 1.5)
+            let crate = Path(roundedRect: bounds, cornerRadius: 15)
+            context.fill(crate, with: .color(VesumColors.forest))
             context.fill(crate, with: .color(VesumColors.ivory.opacity(0.10)))
-            context.stroke(crate, with: .color(VesumColors.warmYellow.opacity(0.8)), lineWidth: 0.75)
+            context.stroke(crate, with: .color(VesumColors.warmYellow.opacity(0.8)), lineWidth: 2.5)
 
             let columns = unit == 10 ? 5 : 10
-            let rows = (unit + columns - 1) / columns
-            let grid = bounds.insetBy(dx: 3, dy: 3)
+            let rows = unit / columns
+            let grid = bounds.insetBy(dx: 5, dy: 5)
             let cell = CGSize(width: grid.width / CGFloat(columns), height: grid.height / CGFloat(rows))
             let artwork = context.resolve(Image(.simulationBottle))
-            let width = min(cell.width, cell.height * artwork.size.width / artwork.size.height) * 0.88
+            let width = min(cell.width, cell.height * artwork.size.width / artwork.size.height) * 0.92
 
             for index in 0..<unit {
                 draw(artwork, in: context,
@@ -121,7 +175,7 @@ struct BottleCluster: View {
                      width: width)
             }
         }
-        .frame(width: groupSize.width, height: groupSize.height)
+        .frame(width: groupSide, height: groupSide)
     }
 
     private func draw(
