@@ -44,7 +44,7 @@ struct ContentView: View {
         }
         .tint(VesumColors.textPrimary)
         .preferredColorScheme(
-            experience.path.last == .accumulation && experience.accumulationMoment == .reveal ? .dark : nil
+            experience.path.last == .accumulation ? .dark : nil
         )
         .sheet(isPresented: $showingSources) {
             SourcesSheet()

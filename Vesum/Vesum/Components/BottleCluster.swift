@@ -1,73 +1,134 @@
 import SwiftUI
 
 struct BottleCluster: View {
+    @State private var revealStart: Date?
+
     let simulation: WasteSimulation
     let reduceMotion: Bool
 
-    private let columns = Array(repeating: GridItem(.flexible(), spacing: 6), count: 6)
+    private let tileDuration = 0.18
+    private let maximumStagger = 0.46
+    private let groupSize = CGSize(width: 42, height: 31)
 
     var body: some View {
-        // Keep the field stable so the controls never move while the count changes.
-        ZStack {
-            UnevenRoundedRectangle(
-                topLeadingRadius: 42, bottomLeadingRadius: 28,
-                bottomTrailingRadius: 54, topTrailingRadius: 32
-            )
-            .fill(VesumColors.surface)
+        VStack(alignment: .trailing, spacing: 0) {
+            if simulation.bottlesPerGroup > 1 {
+                Text("\(simulation.bottlesPerGroup) per group")
+                    .font(.footnote.weight(.semibold))
+                    .foregroundStyle(VesumColors.warmYellow)
+                    .multilineTextAlignment(.trailing)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .accessibilityLabel("Each group represents \(simulation.bottlesPerGroup) bottles")
+                    .padding(.horizontal, 14)
+                    .padding(.top, VesumSpacing.small)
+            }
 
-            if simulation.totalBottles == 1 {
-                Canvas { context, size in
-                    var bottle = context
-                    bottle.translateBy(x: size.width / 2, y: size.height / 2)
-                    bottle.rotate(by: .degrees(-12))
-                    bottle.scaleBy(x: 0.48, y: 0.48)
-                    BottleArtwork.draw(in: bottle)
-                }
-                .transition(.opacity)
-            } else {
-                LazyVGrid(columns: columns, spacing: 4) {
-                    ForEach(0..<simulation.groupCount, id: \.self) { _ in
-                        BottleTile(unit: simulation.bottlesPerGroup)
-                            .transition(.opacity)
-                    }
-                }
-                .id(simulation.bottlesPerGroup)
-                .transition(.opacity)
-                .padding(.horizontal, VesumSpacing.medium)
+            TimelineView(.animation(paused: revealStart == nil || reduceMotion)) { timeline in
+                let elapsed = revealStart.map { timeline.date.timeIntervalSince($0) }
+                bottles(elapsed: reduceMotion ? nil : elapsed)
+            }
+            .frame(height: 160)
+            .accessibilityHidden(true)
+        }
+        .background(VesumColors.ivory.opacity(0.07), in: RoundedRectangle(cornerRadius: 22))
+        .overlay {
+            RoundedRectangle(cornerRadius: 22)
+                .strokeBorder(VesumColors.ivory.opacity(0.14))
+                .allowsHitTesting(false)
+                .accessibilityHidden(true)
+        }
+        .onChange(of: simulation) {
+            revealStart = reduceMotion ? nil : .now
+        }
+        .onChange(of: reduceMotion) {
+            if reduceMotion {
+                revealStart = nil
             }
         }
-        .frame(height: 166)
-        .animation(reduceMotion ? nil : .easeInOut(duration: 0.20), value: simulation)
-        .accessibilityHidden(true)
+        .task(id: revealStart) {
+            guard revealStart != nil else { return }
+            try? await Task.sleep(for: .seconds(maximumStagger + tileDuration))
+            guard !Task.isCancelled else { return }
+            revealStart = nil
+        }
     }
-}
 
-private struct BottleTile: View {
-    let unit: Int
-
-    var body: some View {
+    private func bottles(elapsed: TimeInterval?) -> some View {
         Canvas { context, size in
-            if unit == 1 {
-                drawBottle(in: context, x: size.width / 2, y: size.height / 2, scale: 0.13)
-            } else {
-                let badge = Path(roundedRect: CGRect(origin: .zero, size: size).insetBy(dx: 2, dy: 1), cornerRadius: 7)
-                context.fill(badge, with: .color(unit == 10 ? VesumColors.sage : VesumColors.warmYellow))
-                context.stroke(badge, with: .color(VesumColors.forest),
-                               style: StrokeStyle(lineWidth: 1, dash: unit == 10 ? [2, 2] : []))
+            guard size.width >= 120 else { return }
+            let count = simulation.groupCount
+            let grouped = simulation.bottlesPerGroup > 1
+            let columns = count <= 7 ? count : max(1, min(8, Int((size.width - 16) / 32)))
+            let rows = (count + columns - 1) / columns
+            let rowHeight = min((size.height - 20) / CGFloat(rows), 92)
+            let cellWidth = min((size.width - 16) / CGFloat(columns), grouped ? 46 : rowHeight * 0.54)
+            let artwork = context.resolve(Image(.simulationBottle))
+            let group = context.resolveSymbol(id: simulation.bottlesPerGroup)
 
-                for offset in [-0.22, 0, 0.22] {
-                    drawBottle(in: context, x: size.width * (0.5 + offset), y: size.height / 2,
-                               scale: min(size.width * 0.002, 0.10))
+            let stagger = min(0.045, maximumStagger / Double(max(count - 1, 1)))
+            for index in 0..<count {
+                let progress = elapsed.map {
+                    min(1, max(0, ($0 - Double(index) * stagger) / tileDuration))
+                } ?? 1
+                guard progress > 0 else { break }
+                let eased = 1 - pow(1 - progress, 3)
+                let row = index / columns
+                let rowCount = min(columns, count - row * columns)
+                let x = size.width / 2 + (CGFloat(index % columns) - CGFloat(rowCount - 1) / 2) * cellWidth
+                let y = size.height / 2 + (CGFloat(row) - CGFloat(rows - 1) / 2) * rowHeight
+
+                var tile = context
+                tile.opacity = eased
+                tile.translateBy(x: x, y: y + (1 - eased) * 4)
+                let scale = 0.92 + 0.08 * eased
+                tile.scaleBy(x: scale, y: scale)
+
+                if let group {
+                    tile.scaleBy(x: (cellWidth - 4) / groupSize.width,
+                                 y: min(rowHeight - 5, groupSize.height) / groupSize.height)
+                    tile.draw(group, at: .zero)
+                } else {
+                    let width = min(cellWidth - 3, (rowHeight - 4) * artwork.size.width / artwork.size.height)
+                    draw(artwork, in: tile, x: 0, y: 0, width: width)
                 }
             }
+        } symbols: {
+            if simulation.bottlesPerGroup > 1 {
+                groupArtwork(unit: simulation.bottlesPerGroup)
+                    .tag(simulation.bottlesPerGroup)
+            }
         }
-        .frame(height: 26)
     }
 
-    private func drawBottle(in context: GraphicsContext, x: CGFloat, y: CGFloat, scale: CGFloat) {
-        var bottle = context
-        bottle.translateBy(x: x, y: y)
-        bottle.scaleBy(x: scale, y: scale)
-        BottleArtwork.draw(in: bottle)
+    private func groupArtwork(unit: Int) -> some View {
+        Canvas { context, size in
+            let bounds = CGRect(origin: .zero, size: size).insetBy(dx: 0.5, dy: 0.5)
+            let crate = Path(roundedRect: bounds, cornerRadius: 6)
+            context.fill(crate, with: .color(VesumColors.ivory.opacity(0.10)))
+            context.stroke(crate, with: .color(VesumColors.warmYellow.opacity(0.8)), lineWidth: 0.75)
+
+            let columns = unit == 10 ? 5 : 10
+            let rows = (unit + columns - 1) / columns
+            let grid = bounds.insetBy(dx: 3, dy: 3)
+            let cell = CGSize(width: grid.width / CGFloat(columns), height: grid.height / CGFloat(rows))
+            let artwork = context.resolve(Image(.simulationBottle))
+            let width = min(cell.width, cell.height * artwork.size.width / artwork.size.height) * 0.88
+
+            for index in 0..<unit {
+                draw(artwork, in: context,
+                     x: grid.minX + (CGFloat(index % columns) + 0.5) * cell.width,
+                     y: grid.minY + (CGFloat(index / columns) + 0.5) * cell.height,
+                     width: width)
+            }
+        }
+        .frame(width: groupSize.width, height: groupSize.height)
+    }
+
+    private func draw(
+        _ artwork: GraphicsContext.ResolvedImage, in context: GraphicsContext,
+        x: CGFloat, y: CGFloat, width: CGFloat
+    ) {
+        let height = width * artwork.size.height / artwork.size.width
+        context.draw(artwork, in: CGRect(x: x - width / 2, y: y - height / 2, width: width, height: height))
     }
 }
