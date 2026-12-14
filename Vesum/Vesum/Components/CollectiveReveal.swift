@@ -11,14 +11,15 @@ struct CollectiveReveal: View {
 
     var body: some View {
         GeometryReader { geometry in
+            let roomy = geometry.size.width >= 600 && geometry.size.height >= 600
             let fillPortrait = geometry.size.width < 600 && geometry.size.height >= 560
                 && !dynamicTypeSize.isAccessibilitySize
-            let contentWidth: CGFloat = geometry.size.width >= 760 ? 480 : 362
+            let contentWidth: CGFloat = roomy ? 610 : 362
             let heightFraction = dynamicTypeSize.isAccessibilitySize ? 0.48 : 0.68
             let illustrationWidth = min(contentWidth, max(0, geometry.size.width - 40), max(180, geometry.size.height * heightFraction))
 
             ScrollView {
-                VStack(alignment: .leading, spacing: VesumSpacing.medium) {
+                VStack(alignment: .leading, spacing: roomy ? VesumSpacing.large : VesumSpacing.medium) {
                     Text("You're not the only one.")
                         .font(.system(size: titleSize, weight: .black, design: .rounded))
                         .tracking(-0.84)
@@ -47,7 +48,7 @@ struct CollectiveReveal: View {
                 .padding(.top, VesumSpacing.small)
                 .padding(.bottom, VesumSpacing.medium)
                 .frame(maxWidth: .infinity)
-                .frame(minHeight: fillPortrait ? geometry.size.height : nil)
+                .frame(minHeight: roomy || fillPortrait ? geometry.size.height : nil)
             }
         }
         .foregroundStyle(VesumColors.ivory)

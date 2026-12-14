@@ -10,6 +10,7 @@ struct ReflectionView: View {
 
     var body: some View {
         GeometryReader { geometry in
+            let roomy = geometry.size.width >= 600 && geometry.size.height >= 600
             let sideBySide = geometry.size.width >= 360 && dynamicTypeSize <= .large
                 || geometry.size.width >= 760 && !dynamicTypeSize.isAccessibilitySize
             let alternatives = sideBySide
@@ -37,11 +38,11 @@ struct ReflectionView: View {
                         actions
                     }
                 }
-                .frame(maxWidth: geometry.size.width >= 760 ? 590 : 520)
+                .frame(maxWidth: roomy ? 780 : geometry.size.width >= 760 ? 590 : 520)
                 .padding(.horizontal, 20)
                 .padding(.top, VesumSpacing.medium)
                 .padding(.bottom, VesumSpacing.medium)
-                .frame(maxWidth: .infinity)
+                .frame(maxWidth: .infinity, minHeight: roomy ? geometry.size.height : nil)
             }
         }
         .foregroundStyle(VesumColors.textPrimary)

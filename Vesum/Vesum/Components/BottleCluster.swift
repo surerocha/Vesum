@@ -13,7 +13,7 @@ struct BottleCluster: View {
     private let groupSide: CGFloat = 100
 
     private var artworkScale: CGFloat {
-        min(1.28, max(1, availableWidth / 440))
+        min(1.6, max(1, availableWidth / 500))
     }
 
     var body: some View {

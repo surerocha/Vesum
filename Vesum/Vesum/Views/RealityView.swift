@@ -15,48 +15,43 @@ struct RealityView: View {
     var body: some View {
         GeometryReader { geometry in
             let size = geometry.size
-            let wide = size.width >= 760 && size.width > size.height && !dynamicTypeSize.isAccessibilitySize
+            let roomy = size.width >= 600 && size.height >= 600
             let pinFooter = size.width < 560 && size.height >= 560 && !dynamicTypeSize.isAccessibilitySize
-            let artworkWidth = min(440, (geometry.size.width - 80) * 0.48)
-            let textWidth = wide
-                ? min(940, geometry.size.width - 40) - artworkWidth - VesumSpacing.extraLarge
-                : min(520, geometry.size.width - 40)
-            let layout = wide
-                ? AnyLayout(HStackLayout(alignment: .center, spacing: VesumSpacing.extraLarge))
-                : AnyLayout(VStackLayout(alignment: .leading, spacing: 0))
+            let contentWidth: CGFloat = roomy ? 780 : 520
+            let textWidth = min(contentWidth, size.width - 40)
+
 
             ScrollView {
-                VStack(alignment: .leading, spacing: VesumSpacing.medium) {
-                    layout {
-                        VStack(alignment: .leading, spacing: VesumSpacing.small) {
-                            Text("And that's just one kind of waste.")
-                                .font(.system(.title, design: .rounded, weight: .bold))
-                                .fixedSize(horizontal: false, vertical: true)
-                                .accessibilityAddTraits(.isHeader)
-                            estimate(width: textWidth)
-                            Text("ABREMA · Panorama 2025")
-                                .font(.footnote)
-                                .foregroundStyle(secondaryInk)
-                                .fixedSize(horizontal: false, vertical: true)
-                                .accessibilityLabel(BrazilWasteEstimate.credit)
-                        }
-                        .frame(maxWidth: .infinity, alignment: .leading)
-
-                        wasteArtwork
-                            .frame(width: wide ? artworkWidth : nil, height: wide ? artworkWidth * 210 / 320 : nil)
-                            .frame(maxWidth: wide ? 440 : 390)
-                            .frame(maxWidth: .infinity)
+                VStack(alignment: .leading, spacing: 0) {
+                    VStack(alignment: .leading, spacing: VesumSpacing.small) {
+                        Text("And that's just one kind of waste.")
+                            .font(.system(.title, design: .rounded, weight: .bold))
+                            .fixedSize(horizontal: false, vertical: true)
+                            .accessibilityAddTraits(.isHeader)
+                        estimate(width: textWidth)
+                        Text("ABREMA · Panorama 2025")
+                            .font(.footnote)
+                            .foregroundStyle(secondaryInk)
+                            .fixedSize(horizontal: false, vertical: true)
+                            .accessibilityLabel(BrazilWasteEstimate.credit)
                     }
+                    .frame(maxWidth: .infinity, alignment: .leading)
+
+                    wasteArtwork
+                        .frame(maxWidth: roomy ? 640 : 390)
+                        .frame(maxWidth: .infinity)
 
                     if !pinFooter {
                         continueButton
-                            .frame(maxWidth: 440)
+                            .frame(maxWidth: roomy ? 560 : 440)
+                            .frame(maxWidth: .infinity, alignment: roomy ? .center : .leading)
+                            .padding(.top, VesumSpacing.medium)
                     }
                 }
-                .frame(maxWidth: wide ? 940 : 520, alignment: .leading)
+                .frame(maxWidth: contentWidth, alignment: .leading)
                 .padding(.horizontal, 20)
                 .padding(.vertical, VesumSpacing.medium)
-                .frame(maxWidth: .infinity)
+                .frame(maxWidth: .infinity, minHeight: roomy ? size.height : nil)
             }
             .safeAreaInset(edge: .bottom, spacing: 0) {
                 if pinFooter {

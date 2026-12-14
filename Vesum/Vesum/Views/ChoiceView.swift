@@ -12,46 +12,34 @@ struct ChoiceView: View {
     var body: some View {
         GeometryReader { geometry in
             let size = geometry.size
-            let wide = size.width >= 660 && size.width > size.height && !dynamicTypeSize.isAccessibilitySize
+            let roomy = size.width >= 600 && size.height >= 600
             let fillPortrait = size.width < 600 && size.height >= 560 && !dynamicTypeSize.isAccessibilitySize
 
             ScrollView {
-                VStack(alignment: .leading, spacing: 12) {
+                VStack(alignment: .leading, spacing: roomy ? VesumSpacing.large : 12) {
                     wordmark
                         .padding(.bottom, 4)
 
-                    if wide {
-                        HStack(spacing: VesumSpacing.extraLarge) {
-                            VStack(alignment: .leading, spacing: VesumSpacing.large) {
-                                introduction
-                                options
-                            }
-                            .frame(maxWidth: .infinity, alignment: .leading)
+                    introduction
 
-                            illustration(limit: min(362, max(190, size.height - 64)))
-                        }
-                    } else {
-                        introduction
-
-                        if fillPortrait {
-                            Spacer(minLength: 0)
-                        }
-
-                        illustration(limit: illustrationLimit(for: size.height))
-
-                        if fillPortrait {
-                            Spacer(minLength: 0)
-                        }
-
-                        options
+                    if fillPortrait {
+                        Spacer(minLength: 0)
                     }
+
+                    illustration(limit: illustrationLimit(for: size.height, roomy: roomy))
+
+                    if fillPortrait {
+                        Spacer(minLength: 0)
+                    }
+
+                    options
                 }
-                .frame(maxWidth: wide ? 920 : 520, alignment: .leading)
+                .frame(maxWidth: roomy ? 780 : 520, alignment: .leading)
                 .padding(.horizontal, 20)
                 .padding(.top, VesumSpacing.small)
                 .padding(.bottom, VesumSpacing.large)
                 .frame(maxWidth: .infinity)
-                .frame(minHeight: fillPortrait ? size.height : nil, alignment: .top)
+                .frame(minHeight: roomy || fillPortrait ? size.height : nil, alignment: roomy ? .center : .top)
             }
         }
         .foregroundStyle(VesumColors.textPrimary)
@@ -122,7 +110,8 @@ struct ChoiceView: View {
         }
     }
 
-    private func illustrationLimit(for height: CGFloat) -> CGFloat {
-        min(dynamicTypeSize.isAccessibilitySize ? 180 : 362, max(160, height * 0.47))
+    private func illustrationLimit(for height: CGFloat, roomy: Bool) -> CGFloat {
+        let ceiling: CGFloat = dynamicTypeSize.isAccessibilitySize ? 180 : roomy ? 590 : 362
+        return min(ceiling, max(160, height * (roomy ? 0.55 : 0.47)))
     }
 }

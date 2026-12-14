@@ -19,37 +19,29 @@ struct ConsequenceView: View {
     var body: some View {
         GeometryReader { geometry in
             let size = geometry.size
-            let wide = size.width >= 760 && size.width > size.height && !dynamicTypeSize.isAccessibilitySize
-            let layout = wide
-                ? AnyLayout(HStackLayout(alignment: .center, spacing: VesumSpacing.extraLarge))
-                : AnyLayout(VStackLayout(alignment: .leading, spacing: VesumSpacing.medium))
-            let artWidth = wide ? min(440, max(240, size.height * 0.85)) : min(
-                dynamicTypeSize.isAccessibilitySize ? 240 : 362,
-                max(200, size.height * 0.51)
+            let roomy = size.width >= 600 && size.height >= 600
+            let artWidth = min(
+                dynamicTypeSize.isAccessibilitySize ? 240 : roomy ? 570 : 362,
+                max(200, size.height * (roomy ? 0.56 : 0.51))
             )
 
             ScrollViewReader { scroll in
                 ScrollView {
-                    VStack(alignment: .leading, spacing: VesumSpacing.medium) {
+                    VStack(alignment: .leading, spacing: roomy ? VesumSpacing.large : VesumSpacing.medium) {
                         introduction
 
-                        layout {
-                            ConsequencePath(step: progress.step, reduceMotion: reduceMotion)
-                                .frame(maxWidth: artWidth)
-                                .frame(maxWidth: .infinity)
+                        ConsequencePath(step: progress.step, reduceMotion: reduceMotion)
+                            .frame(maxWidth: artWidth)
+                            .frame(maxWidth: .infinity)
 
-                            VStack(alignment: .leading, spacing: VesumSpacing.medium) {
-                                stepContent.id("current-consequence-step")
-                                actions
-                            }
-                            .frame(maxWidth: wide ? 400 : .infinity, alignment: .leading)
-                        }
+                        stepContent.id("current-consequence-step")
+                        actions
                     }
-                    .frame(maxWidth: wide ? 920 : 560, alignment: .leading)
+                    .frame(maxWidth: roomy ? 780 : 560, alignment: .leading)
                     .padding(.horizontal, 20)
                     .padding(.top, VesumSpacing.small)
                     .padding(.bottom, VesumSpacing.large)
-                    .frame(maxWidth: .infinity)
+                    .frame(maxWidth: .infinity, minHeight: roomy ? size.height : nil)
                 }
                 .clipped()
                 .onChange(of: progress.index) { _, index in

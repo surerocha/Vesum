@@ -37,13 +37,14 @@ struct AccumulationView: View {
 
     private var simulationContent: some View {
         GeometryReader { geometry in
+            let roomy = geometry.size.width >= 600 && geometry.size.height >= 600
             let compactHeight = geometry.size.height < 560
             let horizontalInset = geometry.size.width >= 660 ? VesumSpacing.large : 20
-            let columnWidth = min(640, max(0, geometry.size.width - 2 * horizontalInset))
+            let columnWidth = min(roomy ? 820 : 640, max(0, geometry.size.width - 2 * horizontalInset))
             let pinFooter = geometry.size.width < 560 && !compactHeight && !dynamicTypeSize.isAccessibilitySize
 
             ScrollView {
-                VStack(alignment: .leading, spacing: compactHeight ? 12 : VesumSpacing.medium) {
+                VStack(alignment: .leading, spacing: roomy ? VesumSpacing.large : compactHeight ? 12 : VesumSpacing.medium) {
                     VStack(alignment: .leading, spacing: VesumSpacing.small) {
                         counter
                         BottleCluster(simulation: simulation, reduceMotion: reduceMotion, availableWidth: columnWidth)
@@ -52,14 +53,14 @@ struct AccumulationView: View {
 
                     if !pinFooter {
                         simulationFooter
-                            .frame(maxWidth: 520)
+                            .frame(maxWidth: roomy ? 640 : 520)
                             .frame(maxWidth: .infinity)
                     }
                 }
                 .frame(maxWidth: columnWidth, alignment: .leading)
                 .padding(.horizontal, horizontalInset)
                 .padding(.vertical, VesumSpacing.small)
-                .frame(maxWidth: .infinity)
+                .frame(maxWidth: .infinity, minHeight: roomy ? geometry.size.height : nil)
             }
             .safeAreaInset(edge: .bottom, spacing: 0) {
                 if pinFooter {
