@@ -18,13 +18,14 @@ struct ConsequenceView: View {
 
     var body: some View {
         GeometryReader { geometry in
-            let wide = geometry.size.width >= 760 && !dynamicTypeSize.isAccessibilitySize
+            let size = geometry.size
+            let wide = size.width >= 760 && size.width > size.height && !dynamicTypeSize.isAccessibilitySize
             let layout = wide
                 ? AnyLayout(HStackLayout(alignment: .center, spacing: VesumSpacing.extraLarge))
                 : AnyLayout(VStackLayout(alignment: .leading, spacing: VesumSpacing.medium))
-            let artWidth = wide ? 440 : min(
+            let artWidth = wide ? min(440, max(240, size.height * 0.85)) : min(
                 dynamicTypeSize.isAccessibilitySize ? 240 : 362,
-                geometry.size.height * 0.51
+                max(200, size.height * 0.51)
             )
 
             ScrollViewReader { scroll in

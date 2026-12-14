@@ -11,7 +11,9 @@ struct ChoiceView: View {
 
     var body: some View {
         GeometryReader { geometry in
-            let wide = geometry.size.width >= 760 && !dynamicTypeSize.isAccessibilitySize
+            let size = geometry.size
+            let wide = size.width >= 660 && size.width > size.height && !dynamicTypeSize.isAccessibilitySize
+            let fillPortrait = size.width < 600 && size.height >= 560 && !dynamicTypeSize.isAccessibilitySize
 
             ScrollView {
                 VStack(alignment: .leading, spacing: 12) {
@@ -26,17 +28,20 @@ struct ChoiceView: View {
                             }
                             .frame(maxWidth: .infinity, alignment: .leading)
 
-                            illustration(limit: 362)
+                            illustration(limit: min(362, max(190, size.height - 64)))
                         }
-                        .frame(maxHeight: .infinity)
                     } else {
                         introduction
 
-                        Spacer(minLength: 0)
+                        if fillPortrait {
+                            Spacer(minLength: 0)
+                        }
 
-                        illustration(limit: illustrationLimit(for: geometry.size.height))
+                        illustration(limit: illustrationLimit(for: size.height))
 
-                        Spacer(minLength: 0)
+                        if fillPortrait {
+                            Spacer(minLength: 0)
+                        }
 
                         options
                     }
@@ -46,7 +51,7 @@ struct ChoiceView: View {
                 .padding(.top, VesumSpacing.small)
                 .padding(.bottom, VesumSpacing.large)
                 .frame(maxWidth: .infinity)
-                .frame(minHeight: geometry.size.height, alignment: .top)
+                .frame(minHeight: fillPortrait ? size.height : nil, alignment: .top)
             }
         }
         .foregroundStyle(VesumColors.textPrimary)
@@ -118,6 +123,6 @@ struct ChoiceView: View {
     }
 
     private func illustrationLimit(for height: CGFloat) -> CGFloat {
-        min(dynamicTypeSize.isAccessibilitySize ? 180 : 362, height * 0.47)
+        min(dynamicTypeSize.isAccessibilitySize ? 180 : 362, max(160, height * 0.47))
     }
 }

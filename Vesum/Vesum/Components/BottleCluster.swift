@@ -6,17 +6,22 @@ struct BottleCluster: View {
 
     let simulation: WasteSimulation
     let reduceMotion: Bool
+    let availableWidth: CGFloat
 
     private let tileDuration = 0.18
     private let maximumStagger = 0.68
     private let groupSide: CGFloat = 100
+
+    private var artworkScale: CGFloat {
+        min(1.28, max(1, availableWidth / 440))
+    }
 
     var body: some View {
         TimelineView(.animation(paused: revealStart == nil || reduceMotion)) { timeline in
             let elapsed = revealStart.map { timeline.date.timeIntervalSince($0) }
             periods(elapsed: reduceMotion ? nil : elapsed)
         }
-        .frame(maxWidth: .infinity, minHeight: 178)
+        .frame(maxWidth: .infinity, minHeight: 178 * artworkScale)
         .background { traces }
         .onChange(of: simulation) {
             revealStart = reduceMotion ? nil : .now
@@ -39,10 +44,10 @@ struct BottleCluster: View {
         switch simulation.days {
         case .one:
             period("Day 1", days: 0..<1, height: 142, elapsed: elapsed)
-                .frame(maxWidth: 148)
+                .frame(maxWidth: 148 * artworkScale)
         case .seven:
             period("Week 1", days: 0..<7, height: 80, elapsed: elapsed)
-                .frame(maxWidth: 440)
+                .frame(maxWidth: 440 * artworkScale)
         case .thirty:
             let row = dynamicTypeSize.isAccessibilitySize
                 ? AnyLayout(VStackLayout(spacing: 8))
@@ -70,8 +75,8 @@ struct BottleCluster: View {
             bottles(days: days, elapsed: elapsed)
                 .padding(.horizontal, 6)
                 .padding(.vertical, 5)
-                .frame(maxWidth: days.count == 2 ? 60 : .infinity)
-                .frame(height: height)
+                .frame(maxWidth: days.count == 2 ? 60 * artworkScale : .infinity)
+                .frame(height: height * artworkScale)
                 .background(VesumColors.ivory.opacity(0.075), in: shape)
                 .overlay { shape.strokeBorder(VesumColors.ivory.opacity(0.16)) }
             Text(title)

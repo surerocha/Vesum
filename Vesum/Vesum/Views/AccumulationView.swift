@@ -37,41 +37,35 @@ struct AccumulationView: View {
 
     private var simulationContent: some View {
         GeometryReader { geometry in
-            let wide = geometry.size.width >= 760 && !dynamicTypeSize.isAccessibilitySize
-            let layout = wide
-                ? AnyLayout(HStackLayout(alignment: .center, spacing: VesumSpacing.extraLarge))
-                : AnyLayout(VStackLayout(alignment: .leading, spacing: VesumSpacing.medium))
+            let compactHeight = geometry.size.height < 560
+            let horizontalInset = geometry.size.width >= 660 ? VesumSpacing.large : 20
+            let columnWidth = min(640, max(0, geometry.size.width - 2 * horizontalInset))
+            let pinFooter = geometry.size.width < 560 && !compactHeight && !dynamicTypeSize.isAccessibilitySize
 
             ScrollView {
-                VStack(alignment: .leading, spacing: VesumSpacing.medium) {
-                    layout {
-                        VStack(alignment: .leading, spacing: VesumSpacing.small) {
-                            counter
-                            BottleCluster(simulation: simulation, reduceMotion: reduceMotion)
-                        }
-                        VStack(alignment: .leading, spacing: VesumSpacing.medium) {
-                            controls
-                            if wide {
-                                simulationFooter
-                            }
-                        }
-                        .frame(maxWidth: wide ? 360 : .infinity)
+                VStack(alignment: .leading, spacing: compactHeight ? 12 : VesumSpacing.medium) {
+                    VStack(alignment: .leading, spacing: VesumSpacing.small) {
+                        counter
+                        BottleCluster(simulation: simulation, reduceMotion: reduceMotion, availableWidth: columnWidth)
                     }
+                    controls
 
-                    if dynamicTypeSize.isAccessibilitySize {
+                    if !pinFooter {
                         simulationFooter
+                            .frame(maxWidth: 520)
+                            .frame(maxWidth: .infinity)
                     }
                 }
-                .frame(maxWidth: wide ? 940 : 560, alignment: .leading)
-                .padding(.horizontal, 20)
+                .frame(maxWidth: columnWidth, alignment: .leading)
+                .padding(.horizontal, horizontalInset)
                 .padding(.vertical, VesumSpacing.small)
-                .frame(maxWidth: .infinity, minHeight: wide ? geometry.size.height : nil)
+                .frame(maxWidth: .infinity)
             }
             .safeAreaInset(edge: .bottom, spacing: 0) {
-                if !wide && !dynamicTypeSize.isAccessibilitySize {
+                if pinFooter {
                     simulationFooter
-                        .frame(maxWidth: 560)
-                        .padding(.horizontal, 20)
+                        .frame(maxWidth: 520)
+                        .padding(.horizontal, horizontalInset)
                         .frame(maxWidth: .infinity)
                         .padding(.vertical, VesumSpacing.small)
                         .background(VesumColors.forest)

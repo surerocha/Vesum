@@ -14,7 +14,9 @@ struct RealityView: View {
 
     var body: some View {
         GeometryReader { geometry in
-            let wide = geometry.size.width >= 760 && !dynamicTypeSize.isAccessibilitySize
+            let size = geometry.size
+            let wide = size.width >= 760 && size.width > size.height && !dynamicTypeSize.isAccessibilitySize
+            let pinFooter = size.width < 560 && size.height >= 560 && !dynamicTypeSize.isAccessibilitySize
             let artworkWidth = min(440, (geometry.size.width - 80) * 0.48)
             let textWidth = wide
                 ? min(940, geometry.size.width - 40) - artworkWidth - VesumSpacing.extraLarge
@@ -46,7 +48,7 @@ struct RealityView: View {
                             .frame(maxWidth: .infinity)
                     }
 
-                    if wide || dynamicTypeSize.isAccessibilitySize {
+                    if !pinFooter {
                         continueButton
                             .frame(maxWidth: 440)
                     }
@@ -54,10 +56,10 @@ struct RealityView: View {
                 .frame(maxWidth: wide ? 940 : 520, alignment: .leading)
                 .padding(.horizontal, 20)
                 .padding(.vertical, VesumSpacing.medium)
-                .frame(maxWidth: .infinity, minHeight: wide ? geometry.size.height : nil)
+                .frame(maxWidth: .infinity)
             }
             .safeAreaInset(edge: .bottom, spacing: 0) {
-                if !wide && !dynamicTypeSize.isAccessibilitySize {
+                if pinFooter {
                     continueButton
                         .frame(maxWidth: 520)
                         .padding(.horizontal, 20)
