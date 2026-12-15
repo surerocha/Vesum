@@ -2,6 +2,7 @@ import SwiftUI
 
 struct ContentView: View {
     @State private var experience = ExperienceState()
+    @State private var departingBottle: BottlePose?
     @State private var choiceFeedback = 0
     @State private var restartFeedback = 0
     @State private var showingSources = false
@@ -15,9 +16,11 @@ struct ContentView: View {
                     case .choice:
                         ChoiceView(onChoice: choose)
                     case .consequence(let choice):
-                        ConsequenceView(choice: choice) {
+                        ConsequenceView(choice: choice, departingBottle: departingBottle) {
+                            departingBottle = nil
                             experience.tryOtherPath()
                         } onContinue: {
+                            departingBottle = nil
                             experience.continueFromConsequence()
                         }
                         .id(choice)
@@ -55,9 +58,14 @@ struct ContentView: View {
         }
     }
 
-    private func choose(_ choice: DisposalChoice) {
+    private func choose(_ choice: DisposalChoice, bottle: BottlePose?) {
         choiceFeedback += 1
-        experience.choose(choice)
+        departingBottle = bottle
+        var transaction = Transaction()
+        transaction.disablesAnimations = bottle != nil
+        withTransaction(transaction) {
+            experience.choose(choice)
+        }
     }
 }
 

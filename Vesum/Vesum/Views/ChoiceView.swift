@@ -7,7 +7,8 @@ struct ChoiceView: View {
     @ScaledMetric(relativeTo: .title3) private var wordmarkSize = 22.0
     @ScaledMetric(relativeTo: .largeTitle) private var titleSize = 32.0
     @ScaledMetric(relativeTo: .title2) private var questionSize = 20.0
-    let onChoice: (DisposalChoice) -> Void
+    @State private var artworkFrame: CGRect = .zero
+    let onChoice: (DisposalChoice, BottlePose?) -> Void
 
     var body: some View {
         GeometryReader { geometry in
@@ -74,7 +75,11 @@ struct ChoiceView: View {
     private var options: some View {
         VStack(spacing: 10) {
             ForEach(DisposalChoice.allCases, id: \.self) { choice in
-                ChoiceCard(choice: choice) { onChoice(choice) }
+                ChoiceCard(choice: choice) {
+                    let pose = reduceMotion || dynamicTypeSize.isAccessibilitySize || artworkFrame.isEmpty
+                        ? nil : BottlePose.floating(in: artworkFrame, at: Date())
+                    onChoice(choice, pose)
+                }
             }
         }
     }
@@ -84,6 +89,9 @@ struct ChoiceView: View {
             .resizable()
             .scaledToFit()
             .overlay { floatingArtwork }
+            .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: {
+                artworkFrame = $0
+            }
             .allowsHitTesting(false)
             .frame(maxWidth: limit)
             .frame(maxWidth: .infinity)
@@ -95,7 +103,6 @@ struct ChoiceView: View {
             let unit = geometry.size.width / 362
             TimelineView(.animation(minimumInterval: 1.0 / 30, paused: reduceMotion || scenePhase != .active)) { timeline in
                 let time = reduceMotion ? 0 : timeline.date.timeIntervalSinceReferenceDate
-                let lift = sin(time * 1.55)
                 let drift = sin(time * 0.85)
 
                 ZStack {
@@ -104,10 +111,12 @@ struct ChoiceView: View {
                         .rotationEffect(.degrees(3 * drift))
                         .offset(x: 3 * unit * drift, y: 5 * unit * sin(time * 1.1))
 
+                    let pose = BottlePose.floating(in: CGRect(origin: .zero, size: geometry.size), at: timeline.date, still: reduceMotion)
                     Image(.choiceBottle)
                         .resizable()
-                        .rotationEffect(.degrees(1.8 * sin(time * 1.05)))
-                        .offset(x: 2 * unit * drift, y: -7 * unit * lift)
+                        .frame(width: geometry.size.width, height: geometry.size.height)
+                        .rotationEffect(pose.rotation)
+                        .position(pose.center)
                 }
             }
         }

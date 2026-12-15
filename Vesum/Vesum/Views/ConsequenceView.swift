@@ -9,11 +9,13 @@ struct ConsequenceView: View {
     @State private var isAdvancing = true
     @State private var progress: ConsequenceProgress
 
+    let departingBottle: BottlePose?
     let onTryOtherPath: () -> Void
     let onContinue: () -> Void
 
-    init(choice: DisposalChoice, onTryOtherPath: @escaping () -> Void, onContinue: @escaping () -> Void) {
+    init(choice: DisposalChoice, departingBottle: BottlePose?, onTryOtherPath: @escaping () -> Void, onContinue: @escaping () -> Void) {
         _progress = State(initialValue: ConsequenceProgress(choice: choice))
+        self.departingBottle = departingBottle
         self.onTryOtherPath = onTryOtherPath
         self.onContinue = onContinue
     }
@@ -23,9 +25,10 @@ struct ConsequenceView: View {
             let size = geometry.size
             let layout = VesumSceneLayout(viewport: size)
             let roomy = layout.balancesVertically
+            let wideArtwork = layout.hasWideColumn && !dynamicTypeSize.isAccessibilitySize
             let artWidth = min(
-                dynamicTypeSize.isAccessibilitySize ? 240 : roomy ? 570 : 362,
-                max(200, size.height * (roomy ? 0.56 : 0.51))
+                dynamicTypeSize.isAccessibilitySize ? 240 : wideArtwork ? 680 : 362,
+                max(200, size.height * (wideArtwork ? 0.75 : 0.51))
             )
 
             let columns = layout.hasLandscapeColumns(sizeClass: horizontalSizeClass, typeSize: dynamicTypeSize)
@@ -40,7 +43,13 @@ struct ConsequenceView: View {
                             introduction
                         }
 
-                        ConsequencePath(step: progress.step, isAdvancing: isAdvancing, reduceMotion: reduceMotion)
+                        ConsequencePath(
+                            step: progress.step,
+                            isAdvancing: isAdvancing,
+                            reduceMotion: reduceMotion,
+                            wide: wideArtwork,
+                            departingBottle: departingBottle
+                        )
                             .simultaneousGesture(stepSwipe)
                             .frame(maxWidth: artWidth)
                             .frame(maxWidth: .infinity)
