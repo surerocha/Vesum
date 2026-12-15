@@ -18,9 +18,16 @@ struct BottleCluster: View {
     }
 
     var body: some View {
-        TimelineView(.animation(paused: revealStart == nil || reduceMotion)) { timeline in
-            let elapsed = revealStart.map { timeline.date.timeIntervalSince($0) }
-            periods(elapsed: reduceMotion ? nil : elapsed)
+        ZStack {
+            // Measure the largest arrangement without drawing any bottles.
+            periods(for: WasteSimulation(people: .hundred, days: .thirty), elapsed: nil, sizingOnly: true)
+                .hidden()
+                .accessibilityHidden(true)
+
+            TimelineView(.animation(paused: revealStart == nil || reduceMotion)) { timeline in
+                let elapsed = revealStart.map { timeline.date.timeIntervalSince($0) }
+                periods(for: simulation, elapsed: reduceMotion ? nil : elapsed, sizingOnly: false)
+            }
         }
         .frame(maxWidth: .infinity, minHeight: 178 * artworkScale)
         .background { traces }
@@ -41,13 +48,13 @@ struct BottleCluster: View {
     }
 
     @ViewBuilder
-    private func periods(elapsed: TimeInterval?) -> some View {
+    private func periods(for simulation: WasteSimulation, elapsed: TimeInterval?, sizingOnly: Bool) -> some View {
         switch simulation.days {
         case .one:
-            period("Day 1", days: 0..<1, height: 142, elapsed: elapsed)
+            period("Day 1", days: 0..<1, height: 142, elapsed: elapsed, simulation: simulation, sizingOnly: sizingOnly)
                 .frame(maxWidth: 148 * artworkScale)
         case .seven:
-            period("Week 1", days: 0..<7, height: 80, elapsed: elapsed)
+            period("Week 1", days: 0..<7, height: 80, elapsed: elapsed, simulation: simulation, sizingOnly: sizingOnly)
                 .frame(maxWidth: 440 * artworkScale)
         case .thirty:
             let row = dynamicTypeSize.isAccessibilitySize
@@ -58,16 +65,19 @@ struct BottleCluster: View {
                     row {
                         ForEach(firstWeek..<(firstWeek + 2), id: \.self) { week in
                             let start = week * 7
-                            period("Week \(week + 1)", days: start..<(start + 7), height: 40, elapsed: elapsed)
+                            period("Week \(week + 1)", days: start..<(start + 7), height: 40, elapsed: elapsed, simulation: simulation, sizingOnly: sizingOnly)
                         }
                     }
                 }
-                period("Days 29–30", days: 28..<30, height: 40, elapsed: elapsed)
+                period("Days 29–30", days: 28..<30, height: 40, elapsed: elapsed, simulation: simulation, sizingOnly: sizingOnly)
             }
         }
     }
 
-    private func period(_ title: String, days: Range<Int>, height: CGFloat, elapsed: TimeInterval?) -> some View {
+    private func period(
+        _ title: String, days: Range<Int>, height: CGFloat, elapsed: TimeInterval?,
+        simulation: WasteSimulation, sizingOnly: Bool
+    ) -> some View {
         let columns = simulation.bottlesPerGroup == 100 && days.count == 7 ? 4 : days.count
         let rows = (days.count + columns - 1) / columns
         let panelHeight = rows > 1 ? max(height, 78) * artworkScale : height * artworkScale
@@ -76,13 +86,19 @@ struct BottleCluster: View {
         let unit = amount == 1 ? "bottle" : "bottles"
 
         return VStack(spacing: 2) {
-            bottles(days: days, columns: columns, rows: rows, elapsed: elapsed)
-                .padding(.horizontal, 6)
-                .padding(.vertical, 5)
-                .frame(maxWidth: days.count == 2 ? 60 * artworkScale : .infinity)
-                .frame(height: panelHeight)
-                .background(VesumColors.ivory.opacity(0.075), in: shape)
-                .overlay { shape.strokeBorder(VesumColors.ivory.opacity(0.16)) }
+            Group {
+                if sizingOnly {
+                    Color.clear
+                } else {
+                    bottles(days: days, columns: columns, rows: rows, elapsed: elapsed)
+                }
+            }
+            .padding(.horizontal, 6)
+            .padding(.vertical, 5)
+            .frame(maxWidth: days.count == 2 ? 60 * artworkScale : .infinity)
+            .frame(height: panelHeight)
+            .background(VesumColors.ivory.opacity(0.075), in: shape)
+            .overlay { shape.strokeBorder(VesumColors.ivory.opacity(0.16)) }
             Text(title)
                 .font(.system(horizontalSizeClass == .regular ? .subheadline : .caption, design: .rounded, weight: .semibold))
                 .foregroundStyle(VesumColors.ivory)

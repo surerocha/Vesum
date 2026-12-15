@@ -1,4 +1,5 @@
 import SwiftUI
+import UIKit
 
 struct AccumulationView: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -11,8 +12,6 @@ struct AccumulationView: View {
     @Binding var simulation: WasteSimulation
     let onContinue: () -> Void
 
-    @Namespace private var segmentSelection
-    @State private var segmentWidths: [String: CGFloat] = [:]
     @State private var didAdjustControls = false
     @ScaledMetric(relativeTo: .largeTitle) private var countSize = 68.0
 
@@ -120,32 +119,52 @@ struct AccumulationView: View {
             .accessibilityFocused($focusedMoment, equals: .simulation)
 
             ViewThatFits(in: .horizontal) {
-                HStack(alignment: .firstTextBaseline, spacing: VesumSpacing.small) {
-                    total
-                    unitLabel
-                }
-                VStack(alignment: .leading, spacing: 0) {
-                    total
-                        .minimumScaleFactor(0.65)
-                        .lineLimit(1)
-                    unitLabel
-                }
+                counterRow(HStackLayout(alignment: .firstTextBaseline, spacing: VesumSpacing.small))
+                counterRow(VStackLayout(alignment: .leading, spacing: 0), compact: true)
             }
             .accessibilityElement(children: .ignore)
             .accessibilityLabel(summary)
 
-            Text("\(peopleLabel(simulation.people.rawValue)) × \(daysLabel(simulation.days.rawValue))")
-                .font(.subheadline.weight(.medium))
-                .accessibilityHidden(true)
+            ZStack(alignment: .topLeading) {
+                Text("\(peopleLabel(WasteSimulation.People.hundred.rawValue)) × \(daysLabel(WasteSimulation.Days.thirty.rawValue))")
+                    .hidden()
+                Text("\(peopleLabel(simulation.people.rawValue)) × \(daysLabel(simulation.days.rawValue))")
+            }
+            .font(.subheadline.weight(.medium))
+            .accessibilityHidden(true)
         }
         .fixedSize(horizontal: false, vertical: true)
     }
 
-    private var total: some View {
-        Text(simulation.totalBottles.formatted(.number.locale(Locale(identifier: "en_US"))))
+    private func counterRow(_ layout: some Layout, compact: Bool = false) -> some View {
+        // Base the horizontal/vertical layout and its height on the widest result.
+        let maximum = WasteSimulation(people: .hundred, days: .thirty).totalBottles
+        return ZStack(alignment: .topLeading) {
+            layout {
+                totalLabel(maximum)
+                Text("bottles").font(.system(.headline, design: .rounded))
+            }
+            .hidden()
+
+            layout {
+                total
+                Text(simulation.totalBottles == 1 ? "bottle" : "bottles")
+                    .font(.system(.headline, design: .rounded))
+            }
+        }
+        .minimumScaleFactor(compact ? 0.65 : 1)
+        .lineLimit(1)
+    }
+
+    private func totalLabel(_ amount: Int) -> some View {
+        Text(amount.formatted(.number.locale(Locale(identifier: "en_US"))))
             .font(.system(size: countSize, weight: .black, design: .rounded))
             .foregroundStyle(VesumColors.warmYellow)
             .monospacedDigit()
+    }
+
+    private var total: some View {
+        totalLabel(simulation.totalBottles)
             .contentTransition(.identity)
             .keyframeAnimator(initialValue: 1.0, trigger: simulation.totalBottles) { [reduceMotion] text, scale in
                 text.scaleEffect(reduceMotion ? 1 : scale)
@@ -153,11 +172,6 @@ struct AccumulationView: View {
                 LinearKeyframe(0.98, duration: 0.07)
                 SpringKeyframe(1, duration: 0.20, spring: .smooth)
             }
-    }
-
-    private var unitLabel: some View {
-        Text(simulation.totalBottles == 1 ? "bottle" : "bottles")
-            .font(.system(.headline, design: .rounded))
     }
 
     private var secondaryInk: Color {
@@ -226,47 +240,47 @@ struct AccumulationView: View {
                 .pickerStyle(.menu)
                 .accessibilityLabel(Text(LocalizedStringKey(title)))
             } else {
-                HStack(spacing: 0) {
-                    ForEach(options, id: \.self) { option in
-                        let selected = selection.wrappedValue == option
+                let selectedIndex = options.firstIndex(of: selection.wrappedValue) ?? 0
 
-                        Button {
-                            updatingSelection.wrappedValue = option
-                        } label: {
-                            Text(option.rawValue, format: .number)
-                                .font(.body.weight(selected ? .bold : .medium))
-                                .multilineTextAlignment(.center)
-                                .padding(.horizontal, 2)
-                                .padding(.vertical, 4)
-                                .frame(minWidth: 44, maxWidth: .infinity, minHeight: 44)
-                                .background {
-                                    if selected {
-                                        RoundedRectangle(cornerRadius: 10)
-                                            .fill(VesumColors.warmYellow)
-                                            .matchedGeometryEffect(id: title, in: segmentSelection)
-                                            .transition(.identity)
-                                    }
-                                }
-                                .foregroundStyle(selected ? VesumColors.forest : VesumColors.ivory)
-                                .contentShape(Rectangle())
+                GeometryReader { geometry in
+                    let segmentWidth = geometry.size.width / CGFloat(options.count)
+                    HStack(spacing: 0) {
+                        ForEach(options, id: \.self) { option in
+                            let selected = selection.wrappedValue == option
+
+                            Button {
+                                updatingSelection.wrappedValue = option
+                            } label: {
+                                Text(option.rawValue, format: .number)
+                                    .font(.body.weight(selected ? .bold : .medium))
+                                    .foregroundStyle(selected ? VesumColors.forest : VesumColors.ivory)
+                                    .frame(width: segmentWidth, height: geometry.size.height)
+                                    .contentShape(Rectangle())
+                            }
+                            .buttonStyle(.plain)
+                            .accessibilityLabel(label(option.rawValue))
+                            .accessibilityAddTraits(selected ? [.isSelected] : [])
                         }
-                        .buttonStyle(.plain)
-                        .hoverEffect(.highlight)
-                        .accessibilityLabel(label(option.rawValue))
-                        .accessibilityAddTraits(selected ? [.isSelected] : [])
                     }
+                    .background(alignment: .leading) {
+                        RoundedRectangle(cornerRadius: 10)
+                            .fill(VesumColors.warmYellow)
+                            .frame(width: segmentWidth)
+                            .offset(x: segmentWidth * CGFloat(selectedIndex))
+                            .animation(reduceMotion ? nil : .easeInOut(duration: 0.20), value: selectedIndex)
+                            .allowsHitTesting(false)
+                    }
+                    .accessibilityElement(children: .contain)
+                    .accessibilityLabel(Text(LocalizedStringKey(title)))
+                    .contentShape(Rectangle())
+                    .gesture(SegmentPan { x in
+                        guard segmentWidth > 0 else { return }
+                        let index = Int(max(0, min(x / segmentWidth, CGFloat(options.count - 1))))
+                        updatingSelection.wrappedValue = options[index]
+                    })
                 }
-                .animation(reduceMotion ? nil : .snappy(duration: 0.24), value: selection.wrappedValue)
-                .contentShape(Rectangle())
-                .onGeometryChange(for: CGFloat.self) { $0.size.width } action: {
-                    segmentWidths[title] = $0
-                }
-                .simultaneousGesture(DragGesture(minimumDistance: 0).onChanged { drag in
-                    guard abs(drag.translation.width) > max(6, abs(drag.translation.height)),
-                          let width = segmentWidths[title], width > 0 else { return }
-                    let fraction = min(0.999, max(0, drag.location.x / width))
-                    updatingSelection.wrappedValue = options[Int(fraction * CGFloat(options.count))]
-                })
+                .frame(minWidth: 44 * CGFloat(options.count))
+                .frame(height: 44)
                 .padding(3)
                 .background(VesumColors.ivory.opacity(contrast == .increased ? 0.05 : 0.11),
                             in: RoundedRectangle(cornerRadius: 13))
@@ -277,8 +291,6 @@ struct AccumulationView: View {
                             .allowsHitTesting(false)
                     }
                 }
-                .accessibilityElement(children: .contain)
-                .accessibilityLabel(Text(LocalizedStringKey(title)))
             }
         }
     }
@@ -314,5 +326,45 @@ struct AccumulationView: View {
 
     private func daysLabel(_ value: Int) -> String {
         value == 1 ? "1 day" : "\(value) days"
+    }
+}
+
+
+private struct SegmentPan: UIGestureRecognizerRepresentable {
+    let selectAt: (CGFloat) -> Void
+
+    func makeCoordinator(converter: CoordinateSpaceConverter) -> DirectionDelegate {
+        DirectionDelegate()
+    }
+
+    func makeUIGestureRecognizer(context: Context) -> UIPanGestureRecognizer {
+        let recognizer = UIPanGestureRecognizer()
+        recognizer.maximumNumberOfTouches = 1
+        recognizer.delegate = context.coordinator
+        return recognizer
+    }
+
+    func handleUIGestureRecognizerAction(_ recognizer: UIPanGestureRecognizer, context: Context) {
+        switch recognizer.state {
+        case .began, .changed, .ended:
+            selectAt(context.converter.localLocation.x)
+        default:
+            break
+        }
+    }
+
+    final class DirectionDelegate: NSObject, UIGestureRecognizerDelegate {
+        func gestureRecognizerShouldBegin(_ gestureRecognizer: UIGestureRecognizer) -> Bool {
+            guard let pan = gestureRecognizer as? UIPanGestureRecognizer else { return false }
+            let translation = pan.translation(in: pan.view)
+            return abs(translation.x) > abs(translation.y)
+        }
+
+        func gestureRecognizer(
+            _ gestureRecognizer: UIGestureRecognizer,
+            shouldRecognizeSimultaneouslyWith other: UIGestureRecognizer
+        ) -> Bool {
+            (other.view as? UIScrollView)?.panGestureRecognizer === other
+        }
     }
 }
