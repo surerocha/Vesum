@@ -12,7 +12,8 @@ struct ChoiceView: View {
     var body: some View {
         GeometryReader { geometry in
             let size = geometry.size
-            let roomy = size.width >= 600 && size.height >= 600
+            let layout = VesumSceneLayout(viewport: size)
+            let roomy = layout.balancesVertically
             let fillPortrait = size.width < 600 && size.height >= 560 && !dynamicTypeSize.isAccessibilitySize
 
             ScrollView {
@@ -33,13 +34,14 @@ struct ChoiceView: View {
                     }
 
                     options
+                        .frame(maxWidth: layout.columnWidth(compact: 520, wide: 680))
+                        .frame(maxWidth: .infinity)
                 }
-                .frame(maxWidth: roomy ? 780 : 520, alignment: .leading)
-                .padding(.horizontal, 20)
+                .vesumContentWidth(layout.columnWidth(compact: 520), inset: layout.horizontalInset)
                 .padding(.top, VesumSpacing.small)
                 .padding(.bottom, VesumSpacing.large)
-                .frame(maxWidth: .infinity)
-                .frame(minHeight: roomy || fillPortrait ? size.height : nil, alignment: roomy ? .center : .top)
+                .frame(maxWidth: .infinity, minHeight: fillPortrait ? size.height : layout.minimumHeight,
+                       alignment: roomy ? .center : .top)
             }
         }
         .foregroundStyle(VesumColors.textPrimary)
@@ -84,7 +86,7 @@ struct ChoiceView: View {
             .allowsHitTesting(false)
             .frame(maxWidth: limit)
             .frame(maxWidth: .infinity)
-            .accessibilityHidden(true)
+            .accessibilityLabel("An empty plastic drink bottle")
     }
 
     private var floatingArtwork: some View {

@@ -1,6 +1,7 @@
 import SwiftUI
 
 struct BottleCluster: View {
+    @Environment(\.horizontalSizeClass) private var horizontalSizeClass
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @State private var revealStart: Date?
 
@@ -67,20 +68,23 @@ struct BottleCluster: View {
     }
 
     private func period(_ title: String, days: Range<Int>, height: CGFloat, elapsed: TimeInterval?) -> some View {
+        let columns = simulation.bottlesPerGroup == 100 && days.count == 7 ? 4 : days.count
+        let rows = (days.count + columns - 1) / columns
+        let panelHeight = rows > 1 ? max(height, 78) * artworkScale : height * artworkScale
         let shape = RoundedRectangle(cornerRadius: min(21, height * 0.42), style: .continuous)
         let amount = days.count * simulation.bottlesPerGroup
         let unit = amount == 1 ? "bottle" : "bottles"
 
         return VStack(spacing: 2) {
-            bottles(days: days, elapsed: elapsed)
+            bottles(days: days, columns: columns, rows: rows, elapsed: elapsed)
                 .padding(.horizontal, 6)
                 .padding(.vertical, 5)
                 .frame(maxWidth: days.count == 2 ? 60 * artworkScale : .infinity)
-                .frame(height: height * artworkScale)
+                .frame(height: panelHeight)
                 .background(VesumColors.ivory.opacity(0.075), in: shape)
                 .overlay { shape.strokeBorder(VesumColors.ivory.opacity(0.16)) }
             Text(title)
-                .font(.system(.caption, design: .rounded, weight: .semibold))
+                .font(.system(horizontalSizeClass == .regular ? .subheadline : .caption, design: .rounded, weight: .semibold))
                 .foregroundStyle(VesumColors.ivory)
                 .fixedSize(horizontal: false, vertical: true)
         }
@@ -88,9 +92,10 @@ struct BottleCluster: View {
         .accessibilityLabel("\(title), \(amount) \(unit)")
     }
 
-    private func bottles(days: Range<Int>, elapsed: TimeInterval?) -> some View {
+    private func bottles(days: Range<Int>, columns: Int, rows: Int, elapsed: TimeInterval?) -> some View {
         Canvas { context, size in
-            let cellWidth = size.width / CGFloat(days.count)
+            let cellWidth = size.width / CGFloat(columns)
+            let cellHeight = size.height / CGFloat(rows)
             let artwork = context.resolve(Image(.simulationBottle))
             let group = context.resolveSymbol(id: simulation.bottlesPerGroup)
             let stagger = min(0.065, maximumStagger / Double(max(simulation.groupCount - 1, 1)))
@@ -101,18 +106,22 @@ struct BottleCluster: View {
                 } ?? 1
                 guard progress > 0 else { break }
                 let eased = 1 - pow(1 - progress, 3)
-                let x = (CGFloat(day - days.lowerBound) + 0.5) * cellWidth
+                let index = day - days.lowerBound
+                let itemsInRow = min(columns, days.count - index / columns * columns)
+                let lead = CGFloat(columns - itemsInRow) * cellWidth / 2
+                let x = lead + (CGFloat(index % columns) + 0.5) * cellWidth
+                let y = (CGFloat(index / columns) + 0.5) * cellHeight
                 var tile = context
                 tile.opacity = eased
-                tile.translateBy(x: x, y: size.height / 2 + (1 - eased) * 3)
+                tile.translateBy(x: x, y: y + (1 - eased) * 3)
                 let scale = 0.92 + 0.08 * eased
                 tile.scaleBy(x: scale, y: scale)
                 if let group {
-                    let ratio = min(cellWidth * 0.93, size.height) / groupSide
+                    let ratio = min(cellWidth * 0.93, cellHeight * 0.92) / groupSide
                     tile.scaleBy(x: ratio, y: ratio)
                     tile.draw(group, at: .zero)
                 } else {
-                    let width = min(cellWidth * 0.86, size.height * artwork.size.width / artwork.size.height)
+                    let width = min(cellWidth * 0.86, cellHeight * artwork.size.width / artwork.size.height)
                     draw(artwork, in: tile, x: 0, y: 0, width: width)
                 }
             }

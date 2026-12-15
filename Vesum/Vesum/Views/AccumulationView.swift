@@ -3,6 +3,7 @@ import SwiftUI
 struct AccumulationView: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.accessibilityVoiceOverEnabled) private var voiceOverEnabled
+    @Environment(\.horizontalSizeClass) private var horizontalSizeClass
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @Environment(\.colorSchemeContrast) private var contrast
     @AccessibilityFocusState(for: .voiceOver) private var focusedMoment: AccumulationMoment?
@@ -37,36 +38,49 @@ struct AccumulationView: View {
 
     private var simulationContent: some View {
         GeometryReader { geometry in
-            let roomy = geometry.size.width >= 600 && geometry.size.height >= 600
+            let layout = VesumSceneLayout(viewport: geometry.size)
+            let roomy = layout.balancesVertically
             let compactHeight = geometry.size.height < 560
-            let horizontalInset = geometry.size.width >= 660 ? VesumSpacing.large : 20
-            let columnWidth = min(roomy ? 820 : 640, max(0, geometry.size.width - 2 * horizontalInset))
+            let columns = layout.hasLandscapeColumns(sizeClass: horizontalSizeClass, typeSize: dynamicTypeSize)
+            let columnWidth = layout.columnWidth(compact: 640, wide: columns ? 1000 : 680)
+            let artworkWidth = columns ? (columnWidth - VesumSpacing.extraLarge) / 2 : columnWidth
             let pinFooter = geometry.size.width < 560 && !compactHeight && !dynamicTypeSize.isAccessibilitySize
+            let composition = columns
+                ? AnyLayout(HStackLayout(alignment: .center, spacing: VesumSpacing.extraLarge))
+                : AnyLayout(VStackLayout(alignment: .leading, spacing: compactHeight ? 12 : VesumSpacing.medium))
 
             ScrollView {
-                VStack(alignment: .leading, spacing: roomy ? VesumSpacing.large : compactHeight ? 12 : VesumSpacing.medium) {
-                    VStack(alignment: .leading, spacing: VesumSpacing.small) {
+                composition {
+                    if !columns {
                         counter
-                        BottleCluster(simulation: simulation, reduceMotion: reduceMotion, availableWidth: columnWidth)
                     }
-                    controls
 
-                    if !pinFooter {
-                        simulationFooter
-                            .frame(maxWidth: roomy ? 640 : 520)
-                            .frame(maxWidth: .infinity)
+                    BottleCluster(simulation: simulation, reduceMotion: reduceMotion, availableWidth: artworkWidth)
+                        .frame(maxWidth: artworkWidth)
+
+                    VStack(alignment: .leading, spacing: roomy ? VesumSpacing.large : VesumSpacing.medium) {
+                        if columns {
+                            counter
+                        }
+                        controls
+                            .frame(maxWidth: layout.hasWideColumn ? 500 : .infinity)
+                        if !pinFooter {
+                            simulationFooter
+                                .frame(maxWidth: 520)
+                                .frame(maxWidth: .infinity)
+                        }
                     }
+                    .frame(maxWidth: .infinity, alignment: .leading)
                 }
-                .frame(maxWidth: columnWidth, alignment: .leading)
-                .padding(.horizontal, horizontalInset)
+                .vesumContentWidth(columnWidth, inset: layout.horizontalInset)
                 .padding(.vertical, VesumSpacing.small)
-                .frame(maxWidth: .infinity, minHeight: roomy ? geometry.size.height : nil)
+                .frame(maxWidth: .infinity, minHeight: layout.minimumHeight)
             }
             .safeAreaInset(edge: .bottom, spacing: 0) {
                 if pinFooter {
                     simulationFooter
                         .frame(maxWidth: 520)
-                        .padding(.horizontal, horizontalInset)
+                        .padding(.horizontal, layout.horizontalInset)
                         .frame(maxWidth: .infinity)
                         .padding(.vertical, VesumSpacing.small)
                         .background(VesumColors.forest)
@@ -144,7 +158,7 @@ struct AccumulationView: View {
             segments("People", options: WasteSimulation.People.allCases, selection: $simulation.people, label: peopleLabel)
             segments("Days", options: WasteSimulation.Days.allCases, selection: $simulation.days, label: daysLabel)
             Text("Hypothetical example — one bottle per person, per day.")
-                .font(.footnote)
+                .font(horizontalSizeClass == .regular ? .subheadline : .footnote)
                 .foregroundStyle(secondaryInk)
                 .fixedSize(horizontal: false, vertical: true)
         }
@@ -152,9 +166,10 @@ struct AccumulationView: View {
 
     private var simulationFooter: some View {
         VStack(spacing: 12) {
-            let emphasis = Text("Our perspective did.").bold().foregroundStyle(VesumColors.ivory)
+            let emphasis = Text("Our perspective did.").bold().foregroundStyle(VesumColors.warmYellow)
             Text("The bottle didn't change. \(emphasis)")
-                .font(.subheadline)
+                .font(.system(horizontalSizeClass == .regular ? .title3 : .subheadline,
+                              design: .rounded, weight: .semibold))
                 .foregroundStyle(secondaryInk)
                 .multilineTextAlignment(.center)
                 .fixedSize(horizontal: false, vertical: true)
@@ -216,7 +231,7 @@ struct AccumulationView: View {
                                 .background {
                                     if selected {
                                         RoundedRectangle(cornerRadius: 10)
-                                            .fill(VesumColors.ivory)
+                                            .fill(VesumColors.warmYellow)
                                     }
                                 }
                                 .foregroundStyle(selected ? VesumColors.forest : VesumColors.ivory)

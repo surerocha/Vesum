@@ -15,10 +15,10 @@ struct RealityView: View {
     var body: some View {
         GeometryReader { geometry in
             let size = geometry.size
-            let roomy = size.width >= 600 && size.height >= 600
+            let layout = VesumSceneLayout(viewport: size)
+            let roomy = layout.balancesVertically
             let pinFooter = size.width < 560 && size.height >= 560 && !dynamicTypeSize.isAccessibilitySize
-            let contentWidth: CGFloat = roomy ? 780 : 520
-            let textWidth = min(contentWidth, size.width - 40)
+            let contentWidth = layout.columnWidth(compact: 520)
 
 
             ScrollView {
@@ -28,7 +28,7 @@ struct RealityView: View {
                             .font(.system(.title, design: .rounded, weight: .bold))
                             .fixedSize(horizontal: false, vertical: true)
                             .accessibilityAddTraits(.isHeader)
-                        estimate(width: textWidth)
+                        estimate(width: contentWidth)
                         Text("ABREMA · Panorama 2025")
                             .font(.footnote)
                             .foregroundStyle(secondaryInk)
@@ -48,16 +48,15 @@ struct RealityView: View {
                             .padding(.top, VesumSpacing.medium)
                     }
                 }
-                .frame(maxWidth: contentWidth, alignment: .leading)
-                .padding(.horizontal, 20)
+                .vesumContentWidth(contentWidth, inset: layout.horizontalInset)
                 .padding(.vertical, VesumSpacing.medium)
-                .frame(maxWidth: .infinity, minHeight: roomy ? size.height : nil)
+                .frame(maxWidth: .infinity, minHeight: layout.minimumHeight)
             }
             .safeAreaInset(edge: .bottom, spacing: 0) {
                 if pinFooter {
                     continueButton
                         .frame(maxWidth: 520)
-                        .padding(.horizontal, 20)
+                        .padding(.horizontal, layout.horizontalInset)
                         .padding(.vertical, VesumSpacing.small)
                         .frame(maxWidth: .infinity)
                         .background(VesumColors.background)

@@ -28,7 +28,32 @@ enum VesumSpacing {
     static let extraLarge: CGFloat = 40
 }
 
+struct VesumSceneLayout {
+    let viewport: CGSize
+
+    var hasWideColumn: Bool { viewport.width >= 600 }
+    var balancesVertically: Bool { hasWideColumn && viewport.height >= 600 }
+    var horizontalInset: CGFloat { hasWideColumn ? VesumSpacing.large : 20 }
+    var minimumHeight: CGFloat? { balancesVertically ? viewport.height : nil }
+
+    func columnWidth(compact: CGFloat, wide: CGFloat = 680) -> CGFloat {
+        let limit = hasWideColumn ? wide : compact
+        return min(limit, max(0, viewport.width - 2 * horizontalInset))
+    }
+
+    func hasLandscapeColumns(sizeClass: UserInterfaceSizeClass?, typeSize: DynamicTypeSize) -> Bool {
+        sizeClass == .regular && viewport.width >= 900 && viewport.width > viewport.height
+            && !typeSize.isAccessibilitySize
+    }
+}
+
 extension View {
+    func vesumContentWidth(_ width: CGFloat, inset: CGFloat) -> some View {
+        frame(maxWidth: width, alignment: .leading)
+            .padding(.horizontal, inset)
+    }
+
+
     func vesumNavigationBar() -> some View {
         toolbar(.visible, for: .navigationBar)
             .navigationBarTitleDisplayMode(.inline)

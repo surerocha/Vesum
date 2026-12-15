@@ -85,6 +85,8 @@ struct SourcesSheet: View {
             }
         }
         .tint(VesumColors.textPrimary)
+        .presentationSizing(.form)
+        .presentationDetents([.large])
     }
 
     private var divider: some View {

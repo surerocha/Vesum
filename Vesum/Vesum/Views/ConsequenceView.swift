@@ -2,6 +2,7 @@ import SwiftUI
 
 struct ConsequenceView: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.horizontalSizeClass) private var horizontalSizeClass
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @ScaledMetric(relativeTo: .title) private var titleSize = 28.0
     @AccessibilityFocusState(for: .voiceOver) private var focusedStep: Int?
@@ -19,29 +20,44 @@ struct ConsequenceView: View {
     var body: some View {
         GeometryReader { geometry in
             let size = geometry.size
-            let roomy = size.width >= 600 && size.height >= 600
+            let layout = VesumSceneLayout(viewport: size)
+            let roomy = layout.balancesVertically
             let artWidth = min(
                 dynamicTypeSize.isAccessibilitySize ? 240 : roomy ? 570 : 362,
                 max(200, size.height * (roomy ? 0.56 : 0.51))
             )
 
+            let columns = layout.hasLandscapeColumns(sizeClass: horizontalSizeClass, typeSize: dynamicTypeSize)
+            let composition = columns
+                ? AnyLayout(HStackLayout(alignment: .center, spacing: VesumSpacing.extraLarge))
+                : AnyLayout(VStackLayout(alignment: .leading, spacing: roomy ? VesumSpacing.large : VesumSpacing.medium))
+
             ScrollViewReader { scroll in
                 ScrollView {
-                    VStack(alignment: .leading, spacing: roomy ? VesumSpacing.large : VesumSpacing.medium) {
-                        introduction
+                    composition {
+                        if !columns {
+                            introduction
+                        }
 
                         ConsequencePath(step: progress.step, reduceMotion: reduceMotion)
                             .frame(maxWidth: artWidth)
                             .frame(maxWidth: .infinity)
+                            .accessibilityElement(children: .ignore)
+                            .accessibilityLabel(progress.step.explanation)
 
-                        stepContent.id("current-consequence-step")
-                        actions
+                        VStack(alignment: .leading, spacing: VesumSpacing.medium) {
+                            if columns {
+                                introduction
+                            }
+                            stepContent.id("current-consequence-step")
+                            actions
+                        }
+                        .frame(maxWidth: .infinity, alignment: .leading)
                     }
-                    .frame(maxWidth: roomy ? 780 : 560, alignment: .leading)
-                    .padding(.horizontal, 20)
+                    .vesumContentWidth(layout.columnWidth(compact: 560, wide: columns ? 980 : 680), inset: layout.horizontalInset)
                     .padding(.top, VesumSpacing.small)
                     .padding(.bottom, VesumSpacing.large)
-                    .frame(maxWidth: .infinity, minHeight: roomy ? size.height : nil)
+                    .frame(maxWidth: .infinity, minHeight: layout.minimumHeight)
                 }
                 .clipped()
                 .onChange(of: progress.index) { _, index in
@@ -54,6 +70,7 @@ struct ConsequenceView: View {
         }
         .foregroundStyle(VesumColors.textPrimary)
         .background(VesumColors.background.ignoresSafeArea())
+        .tint(VesumColors.textPrimary)
         .vesumNavigationBar()
     }
 
@@ -128,6 +145,10 @@ struct ConsequenceView: View {
                         .fixedSize(horizontal: false, vertical: true)
                         .frame(maxWidth: .infinity, minHeight: 44)
                 }
+                .buttonStyle(.borderless)
+                .foregroundStyle(VesumColors.textPrimary)
+                .background(VesumColors.surface, in: Capsule())
+                .overlay { Capsule().strokeBorder(VesumColors.outline).allowsHitTesting(false) }
             }
         }
     }
@@ -170,8 +191,8 @@ struct ConsequenceView: View {
                     symbol: progress.isLast ? "arrow.forward" : "chevron.forward"
                 )
             }
-            .foregroundStyle(progress.isLast ? VesumColors.ivory : VesumColors.textPrimary)
-            .background(progress.isLast ? VesumColors.forest : VesumColors.surface, in: Capsule())
+            .foregroundStyle(VesumColors.ivory)
+            .background(VesumColors.forest, in: Capsule())
             .contentShape(Capsule())
         }
         .buttonStyle(.borderless)
@@ -218,7 +239,7 @@ struct ConsequenceView: View {
             ForEach(progress.steps.indices, id: \.self) { index in
                 Capsule()
                     .fill(index <= progress.index ? VesumColors.textPrimary : VesumColors.outline)
-                    .frame(width: index == progress.index ? 24 : 8, height: 8)
+                    .frame(width: index == progress.index ? 26 : 10, height: 10)
             }
         }
         .accessibilityHidden(true)

@@ -11,12 +11,13 @@ struct CollectiveReveal: View {
 
     var body: some View {
         GeometryReader { geometry in
-            let roomy = geometry.size.width >= 600 && geometry.size.height >= 600
+            let layout = VesumSceneLayout(viewport: geometry.size)
+            let roomy = layout.balancesVertically
             let fillPortrait = geometry.size.width < 600 && geometry.size.height >= 560
                 && !dynamicTypeSize.isAccessibilitySize
-            let contentWidth: CGFloat = roomy ? 610 : 362
+            let contentWidth = layout.columnWidth(compact: 362, wide: roomy ? 610 : 362)
             let heightFraction = dynamicTypeSize.isAccessibilitySize ? 0.48 : 0.68
-            let illustrationWidth = min(contentWidth, max(0, geometry.size.width - 40), max(180, geometry.size.height * heightFraction))
+            let illustrationWidth = min(contentWidth, max(180, geometry.size.height * heightFraction))
 
             ScrollView {
                 VStack(alignment: .leading, spacing: roomy ? VesumSpacing.large : VesumSpacing.medium) {
@@ -43,12 +44,10 @@ struct CollectiveReveal: View {
 
                     advanceButton
                 }
-                .frame(maxWidth: contentWidth, alignment: .leading)
-                .padding(.horizontal, 20)
+                .vesumContentWidth(contentWidth, inset: layout.horizontalInset)
                 .padding(.top, VesumSpacing.small)
                 .padding(.bottom, VesumSpacing.medium)
-                .frame(maxWidth: .infinity)
-                .frame(minHeight: roomy || fillPortrait ? geometry.size.height : nil)
+                .frame(maxWidth: .infinity, minHeight: fillPortrait ? geometry.size.height : layout.minimumHeight)
             }
         }
         .foregroundStyle(VesumColors.ivory)
