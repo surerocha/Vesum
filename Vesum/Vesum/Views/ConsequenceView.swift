@@ -2,10 +2,12 @@ import SwiftUI
 
 struct ConsequenceView: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @Environment(\.horizontalSizeClass) private var horizontalSizeClass
+    @Environment(\.colorSchemeContrast) private var contrast
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
-    @ScaledMetric(relativeTo: .title) private var titleSize = 28.0
+    @ScaledMetric(relativeTo: .title) private var titleSize = 25.0
     @AccessibilityFocusState(for: .voiceOver) private var focusedStep: Int?
+    @State private var panelHeight: CGFloat = 0
+    @State private var captionHeight: CGFloat = 0
     @State private var isAdvancing = true
     @State private var progress: ConsequenceProgress
 
@@ -23,74 +25,115 @@ struct ConsequenceView: View {
     var body: some View {
         GeometryReader { geometry in
             let size = geometry.size
-            let layout = VesumSceneLayout(viewport: size)
-            let roomy = layout.balancesVertically
-            let wideArtwork = layout.hasWideColumn && !dynamicTypeSize.isAccessibilitySize
-            let artWidth = min(
-                dynamicTypeSize.isAccessibilitySize ? 240 : wideArtwork ? 680 : 362,
-                max(200, size.height * (wideArtwork ? 0.75 : 0.51))
-            )
+            let lateral = size.width > size.height && size.width >= 650
+            let panelWidth = lateral ? min(440, size.width * 0.40) : min(680, size.width - 24)
+            let wide = size.width >= 600
+            let ratio = (wide ? 506.0 : 362.0) / 381.0
+            let freeHeight = lateral ? size.height : size.height - panelHeight
+            let captionSpace = dynamicTypeSize.isAccessibilitySize ? captionHeight + 16 : 0
+            let artRegionWidth = lateral ? size.width - panelWidth - 24 : size.width
+            let fitsHeight = lateral || dynamicTypeSize.isAccessibilitySize
+            let illustrationWidth = fitsHeight
+                ? min(artRegionWidth, max(1, freeHeight - captionSpace) * ratio)
+                : artRegionWidth
+            let illustrationHeight = illustrationWidth / ratio
+            let artTop = captionSpace + max(0, (freeHeight - captionSpace - illustrationHeight) / 2)
+            let window = geometry.frame(in: .global)
+            let artFrame = CGRect(x: (artRegionWidth - illustrationWidth) / 2,
+                                  y: artTop, width: illustrationWidth, height: illustrationHeight)
 
-            let columns = layout.hasLandscapeColumns(sizeClass: horizontalSizeClass, typeSize: dynamicTypeSize)
-            let composition = columns
-                ? AnyLayout(HStackLayout(alignment: .center, spacing: VesumSpacing.extraLarge))
-                : AnyLayout(VStackLayout(alignment: .leading, spacing: roomy ? VesumSpacing.large : VesumSpacing.medium))
+            ZStack(alignment: .topLeading) {
+                ConsequenceBackdrop(
+                    choice: progress.choice,
+                    artwork: artFrame.offsetBy(dx: window.minX, dy: window.minY),
+                    wide: wide,
+                    navigationInset: geometry.safeAreaInsets.top
+                )
+                .animation(reduceMotion ? nil : .easeInOut(duration: 0.28), value: progress.choice)
+                .ignoresSafeArea()
+                .accessibilityHidden(true)
 
-            ScrollViewReader { scroll in
-                ScrollView {
-                    composition {
-                        if !columns {
-                            introduction
-                        }
+                ConsequencePath(
+                    step: progress.step,
+                    isAdvancing: isAdvancing,
+                    reduceMotion: reduceMotion,
+                    wide: wide,
+                    departingBottle: departingBottle
+                )
+                .frame(width: artFrame.width, height: artFrame.height)
+                .contentShape(Rectangle())
+                .simultaneousGesture(stepSwipe)
+                .position(x: artFrame.midX, y: artFrame.midY)
 
-                        ConsequencePath(
-                            step: progress.step,
-                            isAdvancing: isAdvancing,
-                            reduceMotion: reduceMotion,
-                            wide: wideArtwork,
-                            departingBottle: departingBottle
-                        )
-                            .simultaneousGesture(stepSwipe)
-                            .frame(maxWidth: artWidth)
-                            .frame(maxWidth: .infinity)
-                            .accessibilityElement(children: .ignore)
-                            .accessibilityLabel(progress.step.explanation)
+                sceneCaption
+                    .frame(maxWidth: artRegionWidth - 32, alignment: .leading)
+                    .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { captionHeight = $0 }
+                    .padding(.leading, 16)
+                    .padding(.top, 8)
 
-                        VStack(alignment: .leading, spacing: VesumSpacing.medium) {
-                            if columns {
-                                introduction
-                            }
-                            stepContent.id("current-consequence-step")
-                            actions
-                        }
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                    }
-                    .vesumContentWidth(layout.columnWidth(compact: 560, wide: columns ? 980 : 680), inset: layout.horizontalInset)
-                    .padding(.top, VesumSpacing.small)
-                    .padding(.bottom, VesumSpacing.large)
-                    .frame(maxWidth: .infinity, minHeight: layout.minimumHeight)
-                }
-                .vesumScrollBehavior()
-                .focusable()
-                .onKeyPress(keys: [.leftArrow, .rightArrow]) { press in
-                    moveStep(forward: press.key == .rightArrow) ? .handled : .ignored
-                }
-                .clipped()
-                .onChange(of: progress.index) { _, index in
-                    if dynamicTypeSize.isAccessibilitySize {
-                        scroll.scrollTo("current-consequence-step", anchor: .top)
-                    }
-                    focusedStep = index
-                }
+                panel(maxHeight: size.height * (lateral ? 0.94 : 0.72))
+                    .frame(width: panelWidth)
+                    .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { panelHeight = $0 }
+                    .padding(lateral ? .trailing : .bottom, 12)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: lateral ? .trailing : .bottom)
             }
+            .frame(width: size.width, height: size.height)
         }
         .foregroundStyle(VesumColors.textPrimary)
-        .background(VesumColors.background.ignoresSafeArea())
+        .focusable()
+        .onKeyPress(keys: [.leftArrow, .rightArrow]) { press in
+            moveStep(forward: press.key == .rightArrow) ? .handled : .ignored
+        }
+        .onChange(of: progress.index) { _, index in focusedStep = index }
+        .tint(VesumColors.textPrimary)
+        .toolbarBackground(.hidden, for: .navigationBar)
         .sensoryFeedback(trigger: progress.index) { previous, current in
             current > previous && progress.isLast ? .impact(weight: .light) : .selection
         }
         .tint(VesumColors.textPrimary)
         .vesumNavigationBar()
+    }
+
+    private var sceneCaption: some View {
+        Text(progress.step.sceneCaption)
+            .font(.system(.subheadline, design: .rounded, weight: .bold))
+            .foregroundStyle(VesumColors.forest)
+            .fixedSize(horizontal: false, vertical: true)
+            .padding(.horizontal, 12)
+            .padding(.vertical, 7)
+            .background(VesumColors.ivory, in: RoundedRectangle(cornerRadius: 16))
+    }
+
+    private func panel(maxHeight: CGFloat) -> some View {
+        let shape = RoundedRectangle(cornerRadius: 26)
+        return Group {
+            if dynamicTypeSize.isAccessibilitySize {
+                ScrollViewReader { scroll in
+                    ScrollView {
+                        panelContents
+                    }
+                    .frame(maxHeight: maxHeight)
+                    .clipShape(shape)
+                    .onChange(of: progress.index) { _, _ in
+                        scroll.scrollTo("consequence-step", anchor: .top)
+                    }
+                }
+            } else {
+                panelContents
+            }
+        }
+        .background(VesumColors.surface.opacity(contrast == .increased ? 1 : 0.88), in: shape)
+        .glassEffect(.regular, in: shape)
+    }
+
+    private var panelContents: some View {
+        VStack(alignment: .leading, spacing: VesumSpacing.small) {
+            introduction
+            stepContent.id("consequence-step")
+            actions
+        }
+        .padding(16)
+        .frame(maxWidth: .infinity, alignment: .leading)
     }
 
     private var introduction: some View {
@@ -158,7 +201,11 @@ struct ConsequenceView: View {
             }
 
             if progress.isLast {
-                Button(action: onTryOtherPath) {
+                Button {
+                    isAdvancing = true
+                    progress = ConsequenceProgress(choice: progress.choice.other)
+                    onTryOtherPath()
+                } label: {
                     Text("Try the other path")
                         .fontWeight(.semibold)
                         .fixedSize(horizontal: false, vertical: true)
@@ -274,5 +321,104 @@ struct ConsequenceView: View {
             }
         }
         .accessibilityHidden(true)
+    }
+}
+
+private extension ConsequenceStep {
+    var sceneCaption: String {
+        switch self {
+        case .generalWaste, .mixedCollection: "Toward possible final disposal"
+        case .finalDisposal: "The material may stay here, not recovered."
+        case .separated, .separateCollection, .sorting: "Toward possible recovery"
+        case .possibleRecycling: "Recovery is possible, not guaranteed."
+        }
+    }
+}
+
+private struct ConsequenceBackdrop: View {
+    @Environment(\.colorScheme) private var colorScheme
+    let choice: DisposalChoice
+    let artwork: CGRect
+    let wide: Bool
+    let navigationInset: CGFloat
+
+    var body: some View {
+        GeometryReader { geometry in
+            let origin = geometry.frame(in: .global).origin
+            let rect = artwork.offsetBy(dx: -origin.x, dy: -origin.y)
+
+            ZStack {
+                terrain(for: choice, in: rect, size: geometry.size)
+                    .id(choice)
+                    .transition(.opacity)
+            }
+            .overlay(alignment: .top) {
+                if colorScheme == .dark {
+                    LinearGradient(
+                        stops: [.init(color: .black.opacity(0.60), location: 0.42),
+                                .init(color: .clear, location: 1)],
+                        startPoint: .top,
+                        endPoint: .bottom
+                    )
+                    .frame(height: navigationInset)
+                }
+            }
+        }
+        .allowsHitTesting(false)
+    }
+
+    private func terrain(for choice: DisposalChoice, in artwork: CGRect, size: CGSize) -> some View {
+        let general = choice == .generalWaste
+        let unit = artwork.height / 381
+        let shift = wide ? 72.0 : 0
+        func point(_ x: CGFloat, _ y: CGFloat) -> CGPoint {
+            CGPoint(x: artwork.minX + (x + shift) * unit, y: artwork.minY + y * unit)
+        }
+
+        return ZStack {
+            color(general ? 0xD6D5CB : 0xF7E2B0)
+
+            Path { path in
+                path.move(to: CGPoint(x: min(0, point(-100, 280).x), y: point(0, 290).y))
+                path.addCurve(to: point(292, general ? 268 : 272),
+                              control1: point(0, 238), control2: point(150, 250))
+                path.addQuadCurve(to: CGPoint(x: size.width, y: point(0, 293).y),
+                                  control: point(405, 265))
+                path.addLine(to: CGPoint(x: size.width, y: size.height))
+                path.addLine(to: CGPoint(x: 0, y: size.height))
+                path.closeSubpath()
+            }
+            .fill(color(general ? 0x99A296 : 0xB7C4B0))
+
+            if general {
+                // Extend the dark hill beyond the SVG and all the way down to the safe area.
+                Path { path in
+                    let bottom = max(size.height, point(0, 381).y)
+                    path.move(to: CGPoint(x: point(168, 381).x - (bottom - point(0, 381).y) * 0.45, y: bottom))
+                    path.addQuadCurve(to: point(267, 279), control: point(205, 303))
+                    path.addQuadCurve(to: CGPoint(x: max(size.width, point(460, 262).x), y: point(0, 262).y),
+                                      control: point(335, 245))
+                    path.addLine(to: CGPoint(x: max(size.width, point(460, 262).x), y: bottom))
+                    path.closeSubpath()
+                }
+                .fill(color(0x7E8A7C))
+            } else {
+                Path { path in
+                    path.move(to: CGPoint(x: min(0, point(-100, 330).x), y: point(0, 333).y))
+                    path.addQuadCurve(to: CGPoint(x: size.width, y: point(0, 333).y),
+                                      control: point(175, 299))
+                    path.addLine(to: CGPoint(x: size.width, y: size.height))
+                    path.addLine(to: CGPoint(x: 0, y: size.height))
+                    path.closeSubpath()
+                }
+                .fill(color(0xA9B8A2))
+            }
+        }
+    }
+
+    private func color(_ hex: UInt32) -> Color {
+        Color(red: Double((hex >> 16) & 255) / 255,
+              green: Double((hex >> 8) & 255) / 255,
+              blue: Double(hex & 255) / 255)
     }
 }

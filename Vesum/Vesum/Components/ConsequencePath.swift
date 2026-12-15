@@ -41,7 +41,6 @@ struct ConsequencePath: View {
                     .transition(stepTransition)
             }
             .frame(width: geometry.size.width, height: geometry.size.height)
-            .clipShape(RoundedRectangle(cornerRadius: 28 * unit))
             .overlay {
                 if let landing = step.bottleLanding {
                     bottle(at: landing, unit: unit, in: geometry)
@@ -90,8 +89,8 @@ struct ConsequencePath: View {
     private var stepTransition: AnyTransition {
         guard !reduceMotion else { return .identity }
         return .asymmetric(
-            insertion: .move(edge: isAdvancing ? .trailing : .leading).combined(with: .opacity),
-            removal: .move(edge: isAdvancing ? .leading : .trailing).combined(with: .opacity)
+            insertion: .offset(x: isAdvancing ? 16 : -16).combined(with: .opacity),
+            removal: .offset(x: isAdvancing ? -16 : 16).combined(with: .opacity)
         )
     }
 }
@@ -109,12 +108,12 @@ private extension ConsequenceStep {
     func illustration(wide: Bool) -> ImageResource {
         switch self {
         case .generalWaste: wide ? .consequenceGeneralWasteWide : .consequenceGeneralWasteCompact
-        case .mixedCollection: wide ? .consequenceMixedCollectionWide : .consequenceMixedCollection
-        case .finalDisposal: wide ? .consequenceFinalDisposalWide : .consequenceFinalDisposal
+        case .mixedCollection: wide ? .consequenceMixedCollectionWide : .consequenceMixedCollectionCompact
+        case .finalDisposal: wide ? .consequenceFinalDisposalWide : .consequenceFinalDisposalCompact
         case .separated: wide ? .consequenceSeparatedWide : .consequenceSeparatedCompact
-        case .separateCollection: wide ? .consequenceSeparateCollectionWide : .consequenceSeparateCollection
-        case .sorting: wide ? .consequenceSortingWide : .consequenceSorting
-        case .possibleRecycling: wide ? .consequencePossibleRecoveryWide : .consequencePossibleRecovery
+        case .separateCollection: wide ? .consequenceSeparateCollectionWide : .consequenceSeparateCollectionCompact
+        case .sorting: wide ? .consequenceSortingWide : .consequenceSortingCompact
+        case .possibleRecycling: wide ? .consequencePossibleRecoveryWide : .consequencePossibleRecoveryCompact
         }
     }
 }

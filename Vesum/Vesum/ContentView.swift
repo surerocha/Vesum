@@ -16,7 +16,7 @@ struct ContentView: View {
                     case .choice:
                         ChoiceView(onChoice: choose)
                     case .consequence(let choice):
-                        ConsequenceView(choice: choice, departingBottle: departingBottle) {
+                        ConsequenceView(choice: experience.choice ?? choice, departingBottle: departingBottle) {
                             departingBottle = nil
                             experience.tryOtherPath()
                         } onContinue: {

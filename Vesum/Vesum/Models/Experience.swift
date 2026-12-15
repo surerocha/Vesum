@@ -1,6 +1,8 @@
 enum DisposalChoice: CaseIterable, Hashable {
     case generalWaste
     case sortedForRecycling
+
+    var other: Self { self == .generalWaste ? .sortedForRecycling : .generalWaste }
 }
 
 enum ExperienceStep: Hashable {
@@ -49,8 +51,8 @@ struct ExperienceState {
     }
 
     mutating func tryOtherPath() {
-        guard case let .consequence(current) = path.last else { return }
-        choose(current == .generalWaste ? .sortedForRecycling : .generalWaste)
+        guard case .consequence = path.last, let choice else { return }
+        self.choice = choice.other
     }
 
     mutating func continueFromConsequence() {
