@@ -58,10 +58,21 @@ struct ReflectionView: View {
                 .padding(.bottom, VesumSpacing.medium)
                 .frame(maxWidth: .infinity, minHeight: layout.minimumHeight)
             }
+            .vesumScrollBehavior()
         }
         .foregroundStyle(VesumColors.textPrimary)
         .background(VesumColors.background.ignoresSafeArea())
         .vesumNavigationBar()
+        .toolbar {
+            ToolbarItem(placement: .topBarTrailing) {
+                Button(action: onSources) {
+                    Image(systemName: "info.circle")
+                        .frame(minWidth: 44, minHeight: 44)
+                }
+                .accessibilityLabel("Sources and notes")
+                .hoverEffect(.highlight)
+            }
+        }
     }
 
     private func heading(roomy: Bool) -> some View {
@@ -199,14 +210,10 @@ struct ReflectionView: View {
                 .font(.system(.headline, design: .rounded, weight: .bold))
                 .frame(maxWidth: .infinity, minHeight: 44)
             }
-            .buttonStyle(.borderless)
-            .foregroundStyle(roomy ? VesumColors.textPrimary : VesumColors.ivory)
-            .background(roomy ? VesumColors.surface : VesumColors.forest, in: Capsule())
-            .overlay {
-                if roomy {
-                    Capsule().strokeBorder(VesumColors.outline).allowsHitTesting(false)
-                }
-            }
+            .vesumActionStyle(primary: false)
+            .tint(VesumColors.textPrimary)
+            .foregroundStyle(VesumColors.textPrimary)
+            .keyboardShortcut(.defaultAction)
 
             Button(action: onSources) {
                 Text("Sources & notes")
@@ -214,6 +221,8 @@ struct ReflectionView: View {
                     .fixedSize(horizontal: false, vertical: true)
                     .frame(maxWidth: .infinity, minHeight: 44)
             }
+            .vesumActionStyle(primary: false)
+            .tint(VesumColors.textPrimary)
             .accessibilityLabel("Sources and notes")
         }
     }

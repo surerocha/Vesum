@@ -47,7 +47,58 @@ struct VesumSceneLayout {
     }
 }
 
+struct VesumPressStyle: ButtonStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label.modifier(VesumPressEffect(isPressed: configuration.isPressed))
+    }
+}
+
+struct VesumPressEffect: ViewModifier {
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    let isPressed: Bool
+
+    func body(content: Content) -> some View {
+        content
+            .scaleEffect(isPressed && !reduceMotion ? 0.97 : 1)
+            .animation(reduceMotion ? nil : .spring(response: 0.26, dampingFraction: 0.68), value: isPressed)
+    }
+}
+
+private struct VesumActionStyle: ViewModifier {
+    @Environment(\.colorSchemeContrast) private var contrast
+    let primary: Bool
+
+    func body(content: Content) -> some View {
+        if primary {
+            if contrast == .increased {
+                content.buttonStyle(.borderedProminent)
+            } else {
+                content.buttonStyle(.glassProminent)
+            }
+        } else {
+            if contrast == .increased {
+                content.buttonStyle(.bordered)
+            } else {
+                content.buttonStyle(.glass)
+            }
+        }
+    }
+}
+
 extension View {
+    func vesumActionStyle(primary: Bool) -> some View {
+        modifier(VesumActionStyle(primary: primary))
+            .buttonBorderShape(.capsule)
+            .hoverEffect(.highlight)
+    }
+
+
+    func vesumScrollBehavior() -> some View {
+        scrollBounceBehavior(.basedOnSize)
+            .scrollIndicators(.hidden)
+    }
+
+
     func vesumContentWidth(_ width: CGFloat, inset: CGFloat) -> some View {
         frame(maxWidth: width, alignment: .leading)
             .padding(.horizontal, inset)

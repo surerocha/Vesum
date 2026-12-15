@@ -3,6 +3,7 @@ import SwiftUI
 struct CollectiveReveal: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+    @State private var phaseFeedback = 0
     @State private var revealPhase = RevealPhase.bottle
     @ScaledMetric(relativeTo: .title) private var titleSize = 28.0
 
@@ -49,6 +50,7 @@ struct CollectiveReveal: View {
                 .padding(.bottom, VesumSpacing.medium)
                 .frame(maxWidth: .infinity, minHeight: fillPortrait ? geometry.size.height : layout.minimumHeight)
             }
+            .vesumScrollBehavior()
         }
         .foregroundStyle(VesumColors.ivory)
         .background(VesumColors.forest.ignoresSafeArea())
@@ -68,9 +70,14 @@ struct CollectiveReveal: View {
             Color(.collectiveArtworkBackground)
 
             crowdLayer(isOuter: false)
+                .scaleEffect(fullyOpen ? 1 : 0.78)
                 .opacity(fullyOpen ? 1 : 0)
+                .animation(reduceMotion ? nil : .spring(response: 0.56, dampingFraction: 0.80), value: fullyOpen)
             crowdLayer(isOuter: true)
+                .scaleEffect(phase == .community ? 1 : 0.84)
                 .opacity(phase == .community ? 1 : 0)
+                .animation(reduceMotion ? nil : .spring(response: 0.53, dampingFraction: 0.83),
+                           value: phase == .community)
 
             highlightHalo
                 .frame(width: unit * (phase == .bottle ? 350 : fullyOpen ? 106 : 214))
@@ -96,8 +103,12 @@ struct CollectiveReveal: View {
         .accessibilityElement(children: .ignore)
         .accessibilityAddTraits(.isImage)
         .accessibilityLabel("A community of people holding bottles. The person in the center is highlighted and labeled you.")
+        .sensoryFeedback(.impact(weight: .light), trigger: phaseFeedback)
         .task(id: reduceMotion) {
             if reduceMotion {
+                if revealPhase != .community {
+                    phaseFeedback += 1
+                }
                 revealPhase = .community
                 return
             }
@@ -106,10 +117,13 @@ struct CollectiveReveal: View {
             do {
                 try await Task.sleep(for: .milliseconds(240))
                 withAnimation(.easeInOut(duration: 0.38)) { revealPhase = .person }
+                phaseFeedback += 1
                 try await Task.sleep(for: .milliseconds(440))
                 withAnimation(.easeInOut(duration: 0.70)) { revealPhase = .neighbors }
+                phaseFeedback += 1
                 try await Task.sleep(for: .milliseconds(310))
                 withAnimation(.easeOut(duration: 0.58)) { revealPhase = .community }
+                phaseFeedback += 1
             } catch {
                 // Leaving the reveal cancels the visual sequence.
             }
@@ -195,17 +209,13 @@ struct CollectiveReveal: View {
 
     private var advanceButton: some View {
         Button(action: onContinue) {
-            HStack(spacing: VesumSpacing.small) {
-                Text("See how it adds up")
-                    .fixedSize(horizontal: false, vertical: true)
-                Image(systemName: "arrow.forward")
-                    .accessibilityHidden(true)
-            }
+            Text("See how it adds up")
+                .fixedSize(horizontal: false, vertical: true)
             .font(.system(.headline, design: .rounded, weight: .bold))
             .frame(maxWidth: .infinity, minHeight: 44)
         }
-        .buttonStyle(.borderedProminent)
-        .buttonBorderShape(.capsule)
+        .vesumActionStyle(primary: true)
+        .keyboardShortcut(.defaultAction)
         .tint(VesumColors.warmYellow)
         .foregroundStyle(VesumColors.forest)
     }

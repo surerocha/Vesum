@@ -9,7 +9,7 @@ struct BottleCluster: View {
     let reduceMotion: Bool
     let availableWidth: CGFloat
 
-    private let tileDuration = 0.18
+    private let tileDuration = 0.26
     private let maximumStagger = 0.68
     private let groupSide: CGFloat = 100
 
@@ -114,7 +114,8 @@ struct BottleCluster: View {
                 var tile = context
                 tile.opacity = eased
                 tile.translateBy(x: x, y: y + (1 - eased) * 3)
-                let scale = 0.92 + 0.08 * eased
+                let settle = 1 - progress
+                let scale = 1 - 0.3 * settle * settle * cos(progress * 2 * .pi)
                 tile.scaleBy(x: scale, y: scale)
                 if let group {
                     let ratio = min(cellWidth * 0.93, cellHeight * 0.92) / groupSide

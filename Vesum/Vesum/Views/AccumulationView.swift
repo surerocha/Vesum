@@ -11,6 +11,8 @@ struct AccumulationView: View {
     @Binding var simulation: WasteSimulation
     let onContinue: () -> Void
 
+    @Namespace private var segmentSelection
+    @State private var segmentWidths: [String: CGFloat] = [:]
     @State private var didAdjustControls = false
     @ScaledMetric(relativeTo: .largeTitle) private var countSize = 68.0
 
@@ -76,6 +78,7 @@ struct AccumulationView: View {
                 .padding(.vertical, VesumSpacing.small)
                 .frame(maxWidth: .infinity, minHeight: layout.minimumHeight)
             }
+            .vesumScrollBehavior()
             .safeAreaInset(edge: .bottom, spacing: 0) {
                 if pinFooter {
                     simulationFooter
@@ -90,6 +93,7 @@ struct AccumulationView: View {
         .foregroundStyle(VesumColors.ivory)
         .tint(VesumColors.warmYellow)
         .background(VesumColors.forest.ignoresSafeArea())
+        .sensoryFeedback(.selection, trigger: simulation) { _, _ in didAdjustControls }
         .task(id: simulation) {
             guard didAdjustControls && voiceOverEnabled else { return }
             let announcement = summary
@@ -142,6 +146,13 @@ struct AccumulationView: View {
             .font(.system(size: countSize, weight: .black, design: .rounded))
             .foregroundStyle(VesumColors.warmYellow)
             .monospacedDigit()
+            .contentTransition(.identity)
+            .keyframeAnimator(initialValue: 1.0, trigger: simulation.totalBottles) { [reduceMotion] text, scale in
+                text.scaleEffect(reduceMotion ? 1 : scale)
+            } keyframes: { _ in
+                LinearKeyframe(0.98, duration: 0.07)
+                SpringKeyframe(1, duration: 0.20, spring: .smooth)
+            }
     }
 
     private var unitLabel: some View {
@@ -180,7 +191,7 @@ struct AccumulationView: View {
     }
 
     private func segments<Option: RawRepresentable & Hashable>(
-        _ title: LocalizedStringKey, options: [Option], selection: Binding<Option>, label: @escaping (Int) -> String
+        _ title: String, options: [Option], selection: Binding<Option>, label: @escaping (Int) -> String
     ) -> some View where Option.RawValue == Int {
         let updatingSelection = Binding<Option>(
             get: { selection.wrappedValue },
@@ -196,7 +207,7 @@ struct AccumulationView: View {
             : AnyLayout(HStackLayout(spacing: VesumSpacing.small))
 
         return layout {
-            Text(title)
+            Text(LocalizedStringKey(title))
                 .font(.body.weight(.semibold))
                 .frame(minWidth: 74, alignment: .leading)
                 .accessibilityHidden(true)
@@ -207,13 +218,13 @@ struct AccumulationView: View {
                         Text(label(option.rawValue)).tag(option)
                     }
                 } label: {
-                    Text(title)
+                    Text(LocalizedStringKey(title))
                 } currentValueLabel: {
                     Text(label(selection.wrappedValue.rawValue))
                         .frame(minWidth: 44, minHeight: 44)
                 }
                 .pickerStyle(.menu)
-                .accessibilityLabel(Text(title))
+                .accessibilityLabel(Text(LocalizedStringKey(title)))
             } else {
                 HStack(spacing: 0) {
                     ForEach(options, id: \.self) { option in
@@ -232,16 +243,30 @@ struct AccumulationView: View {
                                     if selected {
                                         RoundedRectangle(cornerRadius: 10)
                                             .fill(VesumColors.warmYellow)
+                                            .matchedGeometryEffect(id: title, in: segmentSelection)
+                                            .transition(.identity)
                                     }
                                 }
                                 .foregroundStyle(selected ? VesumColors.forest : VesumColors.ivory)
                                 .contentShape(Rectangle())
                         }
                         .buttonStyle(.plain)
+                        .hoverEffect(.highlight)
                         .accessibilityLabel(label(option.rawValue))
                         .accessibilityAddTraits(selected ? [.isSelected] : [])
                     }
                 }
+                .animation(reduceMotion ? nil : .snappy(duration: 0.24), value: selection.wrappedValue)
+                .contentShape(Rectangle())
+                .onGeometryChange(for: CGFloat.self) { $0.size.width } action: {
+                    segmentWidths[title] = $0
+                }
+                .simultaneousGesture(DragGesture(minimumDistance: 0).onChanged { drag in
+                    guard abs(drag.translation.width) > max(6, abs(drag.translation.height)),
+                          let width = segmentWidths[title], width > 0 else { return }
+                    let fraction = min(0.999, max(0, drag.location.x / width))
+                    updatingSelection.wrappedValue = options[Int(fraction * CGFloat(options.count))]
+                })
                 .padding(3)
                 .background(VesumColors.ivory.opacity(contrast == .increased ? 0.05 : 0.11),
                             in: RoundedRectangle(cornerRadius: 13))
@@ -253,25 +278,21 @@ struct AccumulationView: View {
                     }
                 }
                 .accessibilityElement(children: .contain)
-                .accessibilityLabel(Text(title))
+                .accessibilityLabel(Text(LocalizedStringKey(title)))
             }
         }
     }
 
     private var continueButton: some View {
         Button(action: onContinue) {
-            HStack {
-                Text("See the bigger picture")
-                    .fixedSize(horizontal: false, vertical: true)
-                Image(systemName: "arrow.forward")
-                    .accessibilityHidden(true)
-            }
+            Text("See the bigger picture")
+                .fixedSize(horizontal: false, vertical: true)
             .font(.system(.headline, design: .rounded, weight: .bold))
             .multilineTextAlignment(.center)
             .frame(maxWidth: .infinity, minHeight: 44)
         }
-        .buttonStyle(.borderedProminent)
-        .buttonBorderShape(.roundedRectangle(radius: 18))
+        .vesumActionStyle(primary: true)
+        .keyboardShortcut(.defaultAction)
         .tint(VesumColors.warmYellow)
         .foregroundStyle(VesumColors.forest)
     }

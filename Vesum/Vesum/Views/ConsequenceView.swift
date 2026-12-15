@@ -6,6 +6,7 @@ struct ConsequenceView: View {
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @ScaledMetric(relativeTo: .title) private var titleSize = 28.0
     @AccessibilityFocusState(for: .voiceOver) private var focusedStep: Int?
+    @State private var isAdvancing = true
     @State private var progress: ConsequenceProgress
 
     let onTryOtherPath: () -> Void
@@ -39,7 +40,8 @@ struct ConsequenceView: View {
                             introduction
                         }
 
-                        ConsequencePath(step: progress.step, reduceMotion: reduceMotion)
+                        ConsequencePath(step: progress.step, isAdvancing: isAdvancing, reduceMotion: reduceMotion)
+                            .simultaneousGesture(stepSwipe)
                             .frame(maxWidth: artWidth)
                             .frame(maxWidth: .infinity)
                             .accessibilityElement(children: .ignore)
@@ -59,6 +61,11 @@ struct ConsequenceView: View {
                     .padding(.bottom, VesumSpacing.large)
                     .frame(maxWidth: .infinity, minHeight: layout.minimumHeight)
                 }
+                .vesumScrollBehavior()
+                .focusable()
+                .onKeyPress(keys: [.leftArrow, .rightArrow]) { press in
+                    moveStep(forward: press.key == .rightArrow) ? .handled : .ignored
+                }
                 .clipped()
                 .onChange(of: progress.index) { _, index in
                     if dynamicTypeSize.isAccessibilitySize {
@@ -70,6 +77,9 @@ struct ConsequenceView: View {
         }
         .foregroundStyle(VesumColors.textPrimary)
         .background(VesumColors.background.ignoresSafeArea())
+        .sensoryFeedback(trigger: progress.index) { previous, current in
+            current > previous && progress.isLast ? .impact(weight: .light) : .selection
+        }
         .tint(VesumColors.textPrimary)
         .vesumNavigationBar()
     }
@@ -145,10 +155,9 @@ struct ConsequenceView: View {
                         .fixedSize(horizontal: false, vertical: true)
                         .frame(maxWidth: .infinity, minHeight: 44)
                 }
-                .buttonStyle(.borderless)
+                .vesumActionStyle(primary: false)
+                .tint(VesumColors.textPrimary)
                 .foregroundStyle(VesumColors.textPrimary)
-                .background(VesumColors.surface, in: Capsule())
-                .overlay { Capsule().strokeBorder(VesumColors.outline).allowsHitTesting(false) }
             }
         }
     }
@@ -157,7 +166,7 @@ struct ConsequenceView: View {
         HStack(spacing: VesumSpacing.small) {
             ZStack(alignment: .leading) {
                 if centerProgress {
-                    advanceLabel("Next step", symbol: "chevron.forward")
+                    advanceLabel("Next step")
                         .hidden()
                         .accessibilityHidden(true)
                 }
@@ -178,44 +187,35 @@ struct ConsequenceView: View {
             if progress.isLast {
                 onContinue()
             } else {
-                progress.advance()
+                moveStep(forward: true)
             }
         } label: {
             ZStack(alignment: .center) {
-                advanceLabel("Next step", symbol: "chevron.forward")
+                advanceLabel("Next step")
                     .hidden()
                     .accessibilityHidden(true)
 
-                advanceLabel(
-                    progress.isLast ? "Zoom out" : "Next step",
-                    symbol: progress.isLast ? "arrow.forward" : "chevron.forward"
-                )
+                advanceLabel(progress.isLast ? "Zoom out" : "Next step")
             }
             .foregroundStyle(VesumColors.ivory)
-            .background(VesumColors.forest, in: Capsule())
-            .contentShape(Capsule())
         }
-        .buttonStyle(.borderless)
+        .vesumActionStyle(primary: true)
+        .tint(VesumColors.forest)
+        .keyboardShortcut(.defaultAction)
         .accessibilityHint(progress.isLast ? "Continue to the collective perspective." : "")
     }
 
-    private func advanceLabel(_ title: LocalizedStringKey, symbol: String) -> some View {
-        HStack(spacing: VesumSpacing.small) {
-            Text(title)
-                .fixedSize(horizontal: false, vertical: true)
-            Image(systemName: symbol)
-                .frame(width: 20)
-                .accessibilityHidden(true)
-        }
-        .font(.body.weight(.semibold))
-        .padding(.horizontal, VesumSpacing.medium)
-        .frame(minHeight: 44)
-        .fixedSize(horizontal: !dynamicTypeSize.isAccessibilitySize, vertical: false)
+    private func advanceLabel(_ title: LocalizedStringKey) -> some View {
+        Text(title)
+            .font(.body.weight(.semibold))
+            .fixedSize(horizontal: !dynamicTypeSize.isAccessibilitySize, vertical: true)
+            .padding(.horizontal, VesumSpacing.small)
+            .frame(minHeight: 44)
     }
 
     private var previousButton: some View {
         Button {
-            progress.goBack()
+            moveStep(forward: false)
         } label: {
             Group {
                 if dynamicTypeSize.isAccessibilitySize {
@@ -230,8 +230,30 @@ struct ConsequenceView: View {
             .frame(minWidth: 44, minHeight: 44)
             .contentShape(Capsule())
         }
-        .buttonStyle(.borderless)
+        .buttonStyle(VesumPressStyle())
+        .hoverEffect(.highlight)
         .background(VesumColors.surface, in: Capsule())
+    }
+
+    @discardableResult
+    private func moveStep(forward: Bool) -> Bool {
+        guard forward ? !progress.isLast : progress.index > 0 else { return false }
+        isAdvancing = forward
+        if forward {
+            progress.advance()
+        } else {
+            progress.goBack()
+        }
+        return true
+    }
+
+    private var stepSwipe: some Gesture {
+        DragGesture(minimumDistance: 24).onEnded { drag in
+            guard drag.startLocation.x > 24,
+                  abs(drag.translation.width) > 48,
+                  abs(drag.translation.width) > 1.5 * abs(drag.translation.height) else { return }
+            moveStep(forward: drag.translation.width < 0)
+        }
     }
 
     private var progressIndicator: some View {

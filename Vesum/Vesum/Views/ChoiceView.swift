@@ -43,6 +43,7 @@ struct ChoiceView: View {
                 .frame(maxWidth: .infinity, minHeight: fillPortrait ? size.height : layout.minimumHeight,
                        alignment: roomy ? .center : .top)
             }
+            .vesumScrollBehavior()
         }
         .foregroundStyle(VesumColors.textPrimary)
         .background(VesumColors.background.ignoresSafeArea())

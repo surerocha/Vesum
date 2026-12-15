@@ -32,6 +32,7 @@ struct ChoiceCard: View {
             .contentShape(.rect)
         }
         .buttonStyle(ChoiceCardStyle())
+        .hoverEffect(.highlight)
     }
 }
 
@@ -47,6 +48,7 @@ private struct ChoiceCardStyle: ButtonStyle {
                     lineWidth: configuration.isPressed ? 3 : 1
                 )
             }
+            .modifier(VesumPressEffect(isPressed: configuration.isPressed))
     }
 }
 

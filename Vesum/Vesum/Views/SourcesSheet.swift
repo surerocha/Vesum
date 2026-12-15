@@ -70,6 +70,7 @@ struct SourcesSheet: View {
                 .padding(VesumSpacing.large)
                 .frame(maxWidth: .infinity)
             }
+            .vesumScrollBehavior()
             .foregroundStyle(VesumColors.textPrimary)
             .background(VesumColors.background.ignoresSafeArea())
             .navigationTitle("Sources & notes")

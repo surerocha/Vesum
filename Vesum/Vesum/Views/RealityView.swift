@@ -52,6 +52,7 @@ struct RealityView: View {
                 .padding(.vertical, VesumSpacing.medium)
                 .frame(maxWidth: .infinity, minHeight: layout.minimumHeight)
             }
+            .vesumScrollBehavior()
             .safeAreaInset(edge: .bottom, spacing: 0) {
                 if pinFooter {
                     continueButton
@@ -121,8 +122,8 @@ struct RealityView: View {
                 .fixedSize(horizontal: false, vertical: true)
                 .frame(maxWidth: .infinity, minHeight: 44)
         }
-        .buttonStyle(.borderedProminent)
-        .buttonBorderShape(.roundedRectangle(radius: 18))
+        .vesumActionStyle(primary: true)
+        .keyboardShortcut(.defaultAction)
         .tint(VesumColors.forest)
         .foregroundStyle(VesumColors.ivory)
     }
