@@ -1,8 +1,8 @@
 import SwiftUI
 
 struct ConsequenceView: View {
+    @Environment(\.colorScheme) private var colorScheme
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @Environment(\.colorSchemeContrast) private var contrast
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @ScaledMetric(relativeTo: .title) private var titleSize = 25.0
     @AccessibilityFocusState(for: .voiceOver) private var focusedStep: Int?
@@ -110,29 +110,15 @@ struct ConsequenceView: View {
     }
 
     private var panel: some View {
-        let shape = RoundedRectangle(cornerRadius: 26)
-        return ViewThatFits(in: .vertical) {
+        VesumPanel(scrollTarget: panelScrollTarget,
+                   glassTint: colorScheme == .dark ? Color.black.opacity(0.60) : nil) {
             panelContents(for: progress)
-                .fixedSize(horizontal: false, vertical: true)
-
-            ScrollViewReader { scroll in
-                ScrollView {
-                    panelContents(for: progress)
-                }
-                .onChange(of: progress.index, initial: true) { _, index in
-                    if progress.isLast {
-                        scroll.scrollTo("other-path", anchor: .bottom)
-                    } else if index == 0 {
-                        scroll.scrollTo("consequence-intro", anchor: .top)
-                    } else {
-                        scroll.scrollTo("consequence-step", anchor: .top)
-                    }
-                }
-            }
-            .clipShape(shape)
         }
-        .background(VesumColors.surface.opacity(contrast == .increased ? 1 : 0.88), in: shape)
-        .glassEffect(.regular, in: shape)
+    }
+
+    private var panelScrollTarget: VesumPanelScrollTarget {
+        let id = progress.isLast ? "other-path" : progress.index == 0 ? "consequence-intro" : "consequence-step"
+        return .init(id: id, anchor: progress.isLast ? .bottom : .top, revision: progress.index)
     }
 
     private func panelContents(for route: ConsequenceProgress, measuring: Bool = false) -> some View {
