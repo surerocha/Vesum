@@ -24,14 +24,6 @@ struct ConsequenceView: View {
             let size = geometry.size
             let lateral = size.width > size.height && size.width >= 560
             let wide = size.width >= 600
-            let safe = geometry.safeAreaInsets
-            let screen = geometry.frame(in: .global)
-            let fullFrame = CGRect(
-                x: screen.minX - safe.leading, y: screen.minY - safe.top,
-                width: screen.width + safe.leading + safe.trailing,
-                height: screen.height + safe.top + safe.bottom
-            )
-
             ConsequenceSceneLayout(
                 lateral: lateral,
                 artworkRatio: (wide ? 506.0 : 362.0) / 381.0
@@ -48,18 +40,7 @@ struct ConsequenceView: View {
                     .frame(width: frame.width, height: frame.height)
                     .contentShape(Rectangle())
                     .simultaneousGesture(stepSwipe)
-                    .background {
-                        ConsequenceBackdrop(
-                            choice: progress.choice,
-                            artwork: frame,
-                            wide: wide,
-                            navigationInset: safe.top
-                        )
-                        .animation(reduceMotion ? nil : .easeInOut(duration: 0.28), value: progress.choice)
-                        .frame(width: fullFrame.width, height: fullFrame.height)
-                        .position(x: fullFrame.midX - frame.minX, y: fullFrame.midY - frame.minY)
-                        .accessibilityHidden(true)
-                    }
+
                 }
 
                 sceneCaption(progress.step)
@@ -82,6 +63,16 @@ struct ConsequenceView: View {
                     sceneCaption(.separated)
                 }
                 .hidden()
+                .accessibilityHidden(true)
+            }
+            .background {
+                ConsequenceBackdrop(
+                    choice: progress.choice,
+                    landscape: size.width > size.height,
+                    navigationInset: geometry.safeAreaInsets.top
+                )
+                .animation(reduceMotion ? nil : .easeInOut(duration: 0.28), value: progress.choice)
+                .ignoresSafeArea()
                 .accessibilityHidden(true)
             }
         }
@@ -372,81 +363,45 @@ private extension ConsequenceStep {
 private struct ConsequenceBackdrop: View {
     @Environment(\.colorScheme) private var colorScheme
     let choice: DisposalChoice
-    let artwork: CGRect
-    let wide: Bool
+    let landscape: Bool
     let navigationInset: CGFloat
 
-    var body: some View {
-        GeometryReader { geometry in
-            let origin = geometry.frame(in: .global).origin
-            let rect = artwork.offsetBy(dx: -origin.x, dy: -origin.y)
+    private var horizon: CGFloat { landscape ? 0.69 : 0.54 }
+    private let hillRise: CGFloat = 0.08
+    private let nearHillDepth: CGFloat = 0.10
 
-            ZStack {
-                terrain(for: choice, in: rect, size: geometry.size)
-                    .id(choice)
-                    .transition(.opacity)
-            }
-            .overlay(alignment: .top) {
-                if colorScheme == .dark {
-                    LinearGradient(
-                        stops: [.init(color: .black.opacity(0.60), location: 0.42),
-                                .init(color: .clear, location: 1)],
-                        startPoint: .top,
-                        endPoint: .bottom
-                    )
-                    .frame(height: navigationInset)
-                }
+    var body: some View {
+        ZStack {
+            landscapeLayer(for: choice)
+                .id(choice)
+                .transition(.opacity)
+        }
+        .overlay(alignment: .top) {
+            if colorScheme == .dark {
+                LinearGradient(
+                    stops: [.init(color: .black.opacity(0.60), location: 0.42),
+                            .init(color: .clear, location: 1)],
+                    startPoint: .top,
+                    endPoint: .bottom
+                )
+                .frame(height: navigationInset)
             }
         }
         .allowsHitTesting(false)
     }
 
-    private func terrain(for choice: DisposalChoice, in artwork: CGRect, size: CGSize) -> some View {
+    private func landscapeLayer(for choice: DisposalChoice) -> some View {
         let general = choice == .generalWaste
-        let unit = artwork.height / 381
-        let shift = wide ? 72.0 : 0
-        func point(_ x: CGFloat, _ y: CGFloat) -> CGPoint {
-            CGPoint(x: artwork.minX + (x + shift) * unit, y: artwork.minY + y * unit)
-        }
-
         return ZStack {
             color(general ? 0xD6D5CB : 0xF7E2B0)
-
-            Path { path in
-                path.move(to: CGPoint(x: min(0, point(-100, 280).x), y: point(0, 290).y))
-                path.addCurve(to: point(292, general ? 268 : 272),
-                              control1: point(0, 238), control2: point(150, 250))
-                path.addQuadCurve(to: CGPoint(x: size.width, y: point(0, 293).y),
-                                  control: point(405, 265))
-                path.addLine(to: CGPoint(x: size.width, y: size.height))
-                path.addLine(to: CGPoint(x: 0, y: size.height))
-                path.closeSubpath()
-            }
-            .fill(color(general ? 0x99A296 : 0xB7C4B0))
-
-            if general {
-                // Extend the dark hill beyond the SVG and all the way down to the safe area.
-                Path { path in
-                    let bottom = max(size.height, point(0, 381).y)
-                    path.move(to: CGPoint(x: point(168, 381).x - (bottom - point(0, 381).y) * 0.45, y: bottom))
-                    path.addQuadCurve(to: point(267, 279), control: point(205, 303))
-                    path.addQuadCurve(to: CGPoint(x: max(size.width, point(460, 262).x), y: point(0, 262).y),
-                                      control: point(335, 245))
-                    path.addLine(to: CGPoint(x: max(size.width, point(460, 262).x), y: bottom))
-                    path.closeSubpath()
-                }
-                .fill(color(0x7E8A7C))
-            } else {
-                Path { path in
-                    path.move(to: CGPoint(x: min(0, point(-100, 330).x), y: point(0, 333).y))
-                    path.addQuadCurve(to: CGPoint(x: size.width, y: point(0, 333).y),
-                                      control: point(175, 299))
-                    path.addLine(to: CGPoint(x: size.width, y: size.height))
-                    path.addLine(to: CGPoint(x: 0, y: size.height))
-                    path.closeSubpath()
-                }
-                .fill(color(0xA9B8A2))
-            }
+            Hill(leadingHorizon: horizon, trailingHorizon: horizon, rise: hillRise)
+                .fill(color(general ? 0x99A296 : 0xB7C4B0))
+            Hill(
+                leadingHorizon: general ? 1 : horizon + nearHillDepth,
+                trailingHorizon: general ? horizon - hillRise / 2 : horizon + nearHillDepth,
+                rise: hillRise / 2
+            )
+            .fill(color(general ? 0x7E8A7C : 0xA9B8A2))
         }
     }
 
@@ -454,5 +409,28 @@ private struct ConsequenceBackdrop: View {
         Color(red: Double((hex >> 16) & 255) / 255,
               green: Double((hex >> 8) & 255) / 255,
               blue: Double(hex & 255) / 255)
+    }
+
+    private struct Hill: Shape {
+        let leadingHorizon: CGFloat
+        let trailingHorizon: CGFloat
+        let rise: CGFloat
+
+        func path(in rect: CGRect) -> Path {
+            let leading = rect.minY + leadingHorizon * rect.height
+            let trailing = rect.minY + trailingHorizon * rect.height
+            let crest = min(leading, trailing) - rise * rect.height
+            return Path { path in
+                path.move(to: CGPoint(x: rect.minX, y: leading))
+                path.addCurve(
+                    to: CGPoint(x: rect.maxX, y: trailing),
+                    control1: CGPoint(x: rect.midX, y: leading - rise * rect.height),
+                    control2: CGPoint(x: rect.midX, y: crest)
+                )
+                path.addLine(to: CGPoint(x: rect.maxX, y: rect.maxY))
+                path.addLine(to: CGPoint(x: rect.minX, y: rect.maxY))
+                path.closeSubpath()
+            }
+        }
     }
 }
