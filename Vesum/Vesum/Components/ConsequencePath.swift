@@ -21,7 +21,6 @@ struct BottlePose {
 
 struct ConsequencePath: View {
     let step: ConsequenceStep
-    let isAdvancing: Bool
     let reduceMotion: Bool
     let wide: Bool
     let departingBottle: BottlePose?
@@ -88,10 +87,7 @@ struct ConsequencePath: View {
 
     private var stepTransition: AnyTransition {
         guard !reduceMotion else { return .identity }
-        return .asymmetric(
-            insertion: .offset(x: isAdvancing ? 16 : -16).combined(with: .opacity),
-            removal: .offset(x: isAdvancing ? -16 : 16).combined(with: .opacity)
-        )
+        return .opacity
     }
 }
 
