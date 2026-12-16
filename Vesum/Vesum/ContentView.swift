@@ -51,7 +51,7 @@ struct ContentView: View {
         .sensoryFeedback(.impact, trigger: restartFeedback)
         .tint(VesumColors.textPrimary)
         .preferredColorScheme(
-            experience.path.last == .accumulation ? .dark : nil
+            experience.path.last == .accumulation && experience.accumulationMoment == .simulation ? .dark : nil
         )
         .sheet(isPresented: $showingSources) {
             SourcesSheet()
