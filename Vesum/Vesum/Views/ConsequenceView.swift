@@ -4,13 +4,18 @@ struct ConsequenceView: View {
     @Environment(\.colorScheme) private var colorScheme
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
-    @ScaledMetric(relativeTo: .title) private var titleSize = 25.0
+    @ScaledMetric(relativeTo: .title) private var titleSize = 28.0
     @AccessibilityFocusState(for: .voiceOver) private var focusedStep: Int?
     @State private var progress: ConsequenceProgress
+    @Namespace private var stepNamespace
 
     let departingBottle: BottlePose?
     let onTryOtherPath: () -> Void
     let onContinue: () -> Void
+
+    // Fixed colors for text placed over the always-light scene artwork.
+    private let scenePrimary = Color(red: 0.156863, green: 0.231373, blue: 0.196078)
+    private let sceneSecondary = Color(red: 0.262745, green: 0.356863, blue: 0.294118)
 
     init(choice: DisposalChoice, departingBottle: BottlePose?, onTryOtherPath: @escaping () -> Void, onContinue: @escaping () -> Void) {
         _progress = State(initialValue: ConsequenceProgress(choice: choice))
@@ -28,6 +33,8 @@ struct ConsequenceView: View {
                 lateral: lateral,
                 artworkRatio: (wide ? 506.0 : 362.0) / 381.0
             ) {
+                sceneHeader
+
                 GeometryReader { artwork in
                     let frame = artwork.frame(in: .global)
 
@@ -40,14 +47,20 @@ struct ConsequenceView: View {
                     .frame(width: frame.width, height: frame.height)
                     .contentShape(Rectangle())
                     .simultaneousGesture(stepSwipe)
-
                 }
 
                 sceneCaption(progress.step)
 
                 panel
 
-                // Both routes share the same reservation, including when the user switches paths.
+                // Measurement blocks keep layout stable across routes/steps.
+                ZStack {
+                    sceneHeaderBlock(for: finalProgress(for: .generalWaste))
+                    sceneHeaderBlock(for: finalProgress(for: .sortedForRecycling))
+                }
+                .hidden()
+                .accessibilityHidden(true)
+
                 ZStack {
                     ForEach(DisposalChoice.allCases, id: \.self) { choice in
                         panelContents(for: finalProgress(for: choice), measuring: true)
@@ -90,31 +103,62 @@ struct ConsequenceView: View {
         .vesumNavigationBar()
     }
 
+    private var sceneHeader: some View {
+        sceneHeaderBlock(for: progress)
+    }
+
+    private func sceneHeaderBlock(for route: ConsequenceProgress) -> some View {
+        VStack(alignment: .leading, spacing: 4) {
+            Text(route.heading)
+                .font(.system(size: titleSize, weight: .black, design: .rounded))
+                .foregroundStyle(scenePrimary)
+                .fixedSize(horizontal: false, vertical: true)
+                .accessibilityAddTraits(.isHeader)
+
+            Text(route.choice == .generalWaste
+                 ? "Mixed waste may go to final disposal without material recovery."
+                 : "Sorting can help materials reach recycling where collection and processing exist.")
+                .font(.callout)
+                .foregroundStyle(sceneSecondary)
+                .fixedSize(horizontal: false, vertical: true)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
     private func sceneCaption(_ step: ConsequenceStep) -> some View {
         Text(step.sceneCaption)
-            .font(.system(.subheadline, design: .rounded, weight: .bold))
-            .foregroundStyle(VesumColors.forest)
+            .font(.system(.callout, design: .rounded, weight: .semibold))
+            .foregroundStyle(scenePrimary)
+            .multilineTextAlignment(.center)
             .fixedSize(horizontal: false, vertical: true)
-            .padding(.horizontal, 12)
-            .padding(.vertical, 7)
-            .background(VesumColors.ivory, in: RoundedRectangle(cornerRadius: 16))
+            .padding(.horizontal, 14)
+            .padding(.vertical, 8)
+            .glassEffect(.regular, in: Capsule())
     }
 
     private var panel: some View {
         VesumPanel(scrollTarget: panelScrollTarget,
-                   glassTint: colorScheme == .dark ? Color.black.opacity(0.60) : nil) {
+                   glassTint: panelTint) {
             panelContents(for: progress)
         }
+        .frame(maxWidth: .infinity, alignment: .center)
+    }
+
+    private var panelTint: Color? {
+        if colorScheme == .dark {
+            return Color.black.opacity(0.60)
+        }
+        // Slight tint to keep secondary text legible over varied backdrop areas.
+        return VesumColors.ivory.opacity(0.45)
     }
 
     private var panelScrollTarget: VesumPanelScrollTarget {
-        let id = progress.isLast ? "other-path" : progress.index == 0 ? "consequence-intro" : "consequence-step"
+        let id = progress.isLast ? "other-path" : "consequence-step"
         return .init(id: id, anchor: progress.isLast ? .bottom : .top, revision: progress.index)
     }
 
     private func panelContents(for route: ConsequenceProgress, measuring: Bool = false) -> some View {
         VStack(alignment: .leading, spacing: VesumSpacing.small) {
-            introduction(for: route).id("consequence-intro")
             stepContent(for: route, measuring: measuring).id("consequence-step")
             actions(for: route)
         }
@@ -126,20 +170,6 @@ struct ConsequenceView: View {
         var route = ConsequenceProgress(choice: choice)
         for _ in route.steps.dropFirst() { route.advance() }
         return route
-    }
-
-    private func introduction(for route: ConsequenceProgress) -> some View {
-        VStack(alignment: .leading, spacing: 6) {
-            Text(route.heading)
-                .font(.system(size: titleSize, weight: .black, design: .rounded))
-                .accessibilityAddTraits(.isHeader)
-
-            Text(route.choice == .generalWaste
-                 ? "Mixed waste may go to final disposal without material recovery."
-                 : "Sorting can help materials reach recycling where collection and processing exist.")
-                .foregroundStyle(VesumColors.textSecondary)
-        }
-        .fixedSize(horizontal: false, vertical: true)
     }
 
     private func stepContent(for route: ConsequenceProgress, measuring: Bool) -> some View {
@@ -172,10 +202,11 @@ struct ConsequenceView: View {
 
             Text(step.title)
                 .font(.system(.title3, design: .rounded, weight: .heavy))
+                .foregroundStyle(VesumColors.textPrimary)
                 .accessibilityAddTraits(.isHeader)
 
             Text(step.explanation)
-                .foregroundStyle(VesumColors.textSecondary)
+                .foregroundStyle(VesumColors.textPrimary.opacity(0.82))
         }
         .fixedSize(horizontal: false, vertical: true)
     }
@@ -190,6 +221,7 @@ struct ConsequenceView: View {
                 ViewThatFits(in: .horizontal) {
                     stepRow(for: route, centerProgress: true)
                     stepRow(for: route, centerProgress: false)
+                    stepStackedRow(for: route)
                 }
             }
 
@@ -199,12 +231,15 @@ struct ConsequenceView: View {
                     onTryOtherPath()
                 } label: {
                     Text("Try the other path")
-                        .fontWeight(.semibold)
+                        .font(.body.weight(.semibold))
+                        .foregroundStyle(VesumColors.textPrimary)
                         .fixedSize(horizontal: false, vertical: true)
                         .frame(maxWidth: .infinity, minHeight: 44)
+                        .contentShape(Capsule())
                 }
-                .vesumActionStyle(primary: false)
-                .foregroundStyle(VesumColors.textPrimary)
+                .buttonStyle(.glass)
+                .buttonBorderShape(.capsule)
+                .hoverEffect(.highlight)
                 .id("other-path")
             }
         }
@@ -223,10 +258,24 @@ struct ConsequenceView: View {
             }
 
             progressIndicator(for: route)
-                .fixedSize(horizontal: true, vertical: false)
                 .frame(maxWidth: .infinity)
 
             advanceButton(isLast: route.isLast)
+        }
+    }
+
+    private func stepStackedRow(for route: ConsequenceProgress) -> some View {
+        VStack(spacing: VesumSpacing.small) {
+            progressIndicator(for: route)
+                .frame(maxWidth: .infinity)
+
+            HStack(spacing: VesumSpacing.small) {
+                if route.index > 0 {
+                    previousButton
+                }
+                advanceButton(isLast: route.isLast)
+                    .frame(maxWidth: .infinity)
+            }
         }
     }
 
@@ -256,7 +305,8 @@ struct ConsequenceView: View {
     private func advanceLabel(_ title: LocalizedStringKey) -> some View {
         Text(title)
             .font(.body.weight(.semibold))
-            .fixedSize(horizontal: !dynamicTypeSize.isAccessibilitySize, vertical: true)
+            .multilineTextAlignment(.center)
+            .fixedSize(horizontal: false, vertical: true)
             .padding(.horizontal, VesumSpacing.small)
             .frame(minHeight: 44)
     }
@@ -276,11 +326,12 @@ struct ConsequenceView: View {
                 }
             }
             .frame(minWidth: 44, minHeight: 44)
-            .contentShape(Capsule())
+            .contentShape(Circle())
         }
-        .buttonStyle(VesumPressStyle())
+        .buttonStyle(.glass)
+        .buttonBorderShape(.circle)
         .hoverEffect(.highlight)
-        .background(VesumColors.surface, in: Capsule())
+        .modifier(VesumPressEffect(isPressed: false))
     }
 
     @discardableResult
@@ -294,6 +345,14 @@ struct ConsequenceView: View {
         return true
     }
 
+    private func goToStep(_ index: Int) {
+        guard index != progress.index, progress.steps.indices.contains(index) else { return }
+        let forward = index > progress.index
+        while progress.index != index {
+            if forward { progress.advance() } else { progress.goBack() }
+        }
+    }
+
     private var stepSwipe: some Gesture {
         DragGesture(minimumDistance: 24).onEnded { drag in
             guard drag.startLocation.x > 24,
@@ -304,14 +363,72 @@ struct ConsequenceView: View {
     }
 
     private func progressIndicator(for route: ConsequenceProgress) -> some View {
-        HStack(spacing: 6) {
+        let dotSpacing: CGFloat = 6
+        let activeWidth: CGFloat = 26
+        let inactiveWidth: CGFloat = 10
+        let dotHeight: CGFloat = 10
+        let hitPadding: CGFloat = 8
+        let totalWidth = CGFloat(route.steps.count - 1) * dotSpacing
+            + activeWidth
+            + CGFloat(max(0, route.steps.count - 1)) * inactiveWidth
+
+        func nearestIndex(at x: CGFloat) -> Int {
+            var bestIndex = 0
+            var bestDistance = CGFloat.greatestFiniteMagnitude
+            var leading: CGFloat = 0
+            for index in route.steps.indices {
+                let width = (index == route.index) ? activeWidth : inactiveWidth
+                let mid = leading + width / 2
+                let distance = abs(x - mid)
+                if distance < bestDistance {
+                    bestDistance = distance
+                    bestIndex = index
+                }
+                leading += width + dotSpacing
+            }
+            return bestIndex
+        }
+
+        return HStack(spacing: dotSpacing) {
             ForEach(route.steps.indices, id: \.self) { index in
-                Capsule()
-                    .fill(index <= route.index ? VesumColors.textPrimary : VesumColors.outline)
-                    .frame(width: index == route.index ? 26 : 10, height: 10)
+                ZStack {
+                    if index == route.index {
+                        Capsule()
+                            .fill(VesumColors.textPrimary)
+                            .matchedGeometryEffect(id: "active-step", in: stepNamespace)
+                    } else {
+                        Capsule()
+                            .fill(index < route.index ? VesumColors.textPrimary : VesumColors.outline)
+                    }
+                }
+                .frame(width: index == route.index ? activeWidth : inactiveWidth, height: dotHeight)
             }
         }
-        .accessibilityHidden(true)
+        .padding(.horizontal, hitPadding)
+        .frame(height: 44)
+        .frame(maxWidth: totalWidth + hitPadding * 2)
+        .contentShape(Rectangle())
+        .gesture(
+            SpatialTapGesture()
+                .onEnded { value in
+                    let x = min(max(0, value.location.x - hitPadding), totalWidth)
+                    goToStep(nearestIndex(at: x))
+                }
+        )
+        .animation(reduceMotion ? nil : .spring(response: 0.28, dampingFraction: 0.82), value: route.index)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("Steps")
+        .accessibilityValue("\(route.index + 1) of \(route.steps.count)")
+        .accessibilityAdjustableAction { direction in
+            switch direction {
+            case .increment:
+                moveStep(forward: true)
+            case .decrement:
+                moveStep(forward: false)
+            @unknown default:
+                break
+            }
+        }
     }
 }
 
@@ -326,26 +443,41 @@ private struct ConsequenceSceneLayout: Layout {
     func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
         let inset: CGFloat = 12
         let panelWidth = lateral ? min(440, bounds.width * 0.40) : min(680, max(0, bounds.width - 2 * inset))
-        let panelLimit = bounds.height * 0.72
-        let maxPanel = subviews[3].sizeThatFits(ProposedViewSize(width: panelWidth, height: nil))
-        let panelSpace = min(maxPanel.height, panelLimit)
         let artRegionWidth = lateral ? bounds.width - panelWidth - 2 * inset : bounds.width
+        let sceneInset: CGFloat = 16
+
+        let headerProposal = ProposedViewSize(width: max(1, artRegionWidth - 2 * sceneInset), height: nil)
+        let headerHeight = subviews[0].sizeThatFits(headerProposal).height
         let captionProposal = ProposedViewSize(width: max(1, artRegionWidth - 32), height: nil)
-        let captionSpace = subviews[4].sizeThatFits(captionProposal).height + 16
-        let freeHeight = lateral ? bounds.height : bounds.height - panelSpace - inset
+        let captionHeight = subviews[6].sizeThatFits(captionProposal).height
+        let captionSpace = captionHeight + 14
+
+        let panelLimit = bounds.height * 0.68
+        let maxPanel = subviews[5].sizeThatFits(ProposedViewSize(width: panelWidth, height: nil))
+        let panelSpace = min(maxPanel.height, panelLimit)
+
+        let artTop = bounds.minY + 8 + headerHeight + 10
+        let artBottom = lateral ? bounds.maxY - 8 : bounds.maxY - panelSpace - inset
+        let freeHeight = max(1, artBottom - artTop)
         let artHeight = max(1, freeHeight - captionSpace)
         let artWidth = min(artRegionWidth, artHeight * artworkRatio)
         let artProposal = ProposedViewSize(width: artWidth, height: artWidth / artworkRatio)
+        let artCenterY = artTop + captionSpace + artHeight / 2
 
-        subviews[0].place(at: CGPoint(x: bounds.minX + artRegionWidth / 2,
-                                      y: bounds.minY + captionSpace + artHeight / 2),
+        subviews[0].place(at: CGPoint(x: bounds.minX + sceneInset, y: bounds.minY + 8),
+                          anchor: .topLeading, proposal: headerProposal)
+        subviews[1].place(at: CGPoint(x: bounds.minX + artRegionWidth / 2, y: artCenterY),
                           anchor: .center, proposal: artProposal)
-        subviews[1].place(at: CGPoint(x: bounds.minX + 16, y: bounds.minY + 8),
-                          anchor: .topLeading, proposal: captionProposal)
-        subviews[2].place(at: CGPoint(x: lateral ? bounds.maxX - inset : bounds.midX,
+        subviews[2].place(at: CGPoint(x: bounds.minX + artRegionWidth / 2, y: artTop + captionHeight / 2),
+                          anchor: .center, proposal: captionProposal)
+        subviews[3].place(at: CGPoint(x: lateral ? bounds.maxX - inset : bounds.midX,
                                       y: lateral ? bounds.midY : bounds.maxY - inset),
                           anchor: lateral ? .trailing : .bottom,
                           proposal: ProposedViewSize(width: panelWidth, height: panelLimit))
+        // Hidden measurement subviews (4: header, 5: panel, 6: caption)
+        subviews[4].place(at: CGPoint(x: bounds.minX - 2000, y: bounds.minY), anchor: .topLeading, proposal: headerProposal)
+        subviews[5].place(at: CGPoint(x: bounds.minX - 2000, y: bounds.minY), anchor: .topLeading, proposal: ProposedViewSize(width: panelWidth, height: nil))
+        subviews[6].place(at: CGPoint(x: bounds.minX - 2000, y: bounds.minY), anchor: .topLeading, proposal: captionProposal)
     }
 }
 
@@ -419,18 +551,15 @@ private struct ConsequenceBackdrop: View {
         func path(in rect: CGRect) -> Path {
             let leading = rect.minY + leadingHorizon * rect.height
             let trailing = rect.minY + trailingHorizon * rect.height
-            let crest = min(leading, trailing) - rise * rect.height
-            return Path { path in
-                path.move(to: CGPoint(x: rect.minX, y: leading))
-                path.addCurve(
-                    to: CGPoint(x: rect.maxX, y: trailing),
-                    control1: CGPoint(x: rect.midX, y: leading - rise * rect.height),
-                    control2: CGPoint(x: rect.midX, y: crest)
-                )
-                path.addLine(to: CGPoint(x: rect.maxX, y: rect.maxY))
-                path.addLine(to: CGPoint(x: rect.minX, y: rect.maxY))
-                path.closeSubpath()
-            }
+            let highest = min(leading, trailing) - rise * rect.height
+            let control = CGPoint(x: rect.midX, y: 2 * highest - (leading + trailing) / 2)
+            var path = Path()
+            path.move(to: CGPoint(x: rect.minX, y: leading))
+            path.addQuadCurve(to: CGPoint(x: rect.maxX, y: trailing), control: control)
+            path.addLine(to: CGPoint(x: rect.maxX, y: rect.maxY))
+            path.addLine(to: CGPoint(x: rect.minX, y: rect.maxY))
+            path.closeSubpath()
+            return path
         }
     }
 }
