@@ -45,7 +45,7 @@ struct AccumulationView: View {
             let columns = layout.hasLandscapeColumns(sizeClass: horizontalSizeClass, typeSize: dynamicTypeSize)
             let columnWidth = layout.columnWidth(compact: 640, wide: columns ? 1000 : 680)
             let artworkWidth = columns ? (columnWidth - VesumSpacing.extraLarge) / 2 : columnWidth
-            let pinFooter = geometry.size.width < 560 && !compactHeight && !dynamicTypeSize.isAccessibilitySize
+            let pinFooter = !dynamicTypeSize.isAccessibilitySize
             let composition = columns
                 ? AnyLayout(HStackLayout(alignment: .center, spacing: VesumSpacing.extraLarge))
                 : AnyLayout(VStackLayout(alignment: .leading, spacing: compactHeight ? 12 : VesumSpacing.medium))
@@ -67,8 +67,6 @@ struct AccumulationView: View {
                             .frame(maxWidth: layout.hasWideColumn ? 500 : .infinity)
                         if !pinFooter {
                             simulationFooter
-                                .frame(maxWidth: 520)
-                                .frame(maxWidth: .infinity)
                         }
                     }
                     .frame(maxWidth: .infinity, alignment: .leading)
@@ -81,9 +79,7 @@ struct AccumulationView: View {
             .safeAreaInset(edge: .bottom, spacing: 0) {
                 if pinFooter {
                     simulationFooter
-                        .frame(maxWidth: 520)
                         .padding(.horizontal, layout.horizontalInset)
-                        .frame(maxWidth: .infinity)
                         .padding(.vertical, VesumSpacing.small)
                         .background(VesumColors.forest)
                 }
@@ -190,18 +186,9 @@ struct AccumulationView: View {
     }
 
     private var simulationFooter: some View {
-        VStack(spacing: 12) {
-            let emphasis = Text("Our perspective did.").bold().foregroundStyle(VesumColors.warmYellow)
-            Text("The bottle didn't change. \(emphasis)")
-                .font(.system(horizontalSizeClass == .regular ? .title3 : .subheadline,
-                              design: .rounded, weight: .semibold))
-                .foregroundStyle(secondaryInk)
-                .multilineTextAlignment(.center)
-                .fixedSize(horizontal: false, vertical: true)
-
-            continueButton
-        }
-        .frame(maxWidth: .infinity)
+        continueButton
+            .frame(maxWidth: 520)
+            .frame(maxWidth: .infinity)
     }
 
     private func segments<Option: RawRepresentable & Hashable>(
